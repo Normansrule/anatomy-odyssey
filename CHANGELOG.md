@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.0
+
+- **It looks at you.** The eyes now turn to meet the camera. Orbit round the figure and its gaze follows you, up to about 30 degrees to either side and 20 up or down, as far as eyes turn before the head would have to; go round behind it and they settle straight ahead. Each eye aims on its own, so close up they converge on you. They move the way real eyes do, in quick jumps (saccades) rather than a smooth slide, and a fixed gaze is never quite still: every second or two it shifts by about a degree. The glint of the light stays where the light is as the eye turns under it. With reduced motion the eyes still meet you but make no small shifts.
+- **A lit case in a dark gallery.** On the dark slate the figure now stands in a warm, upright oval of spotlight glow, brightest at the chest and fading out round it, as a lit exhibit reads in a darkened room. It fades in and out as you switch themes, and goes with the stage when the body is taken apart. The light sheet is unchanged.
+
 ## 0.34.0
 
 - **Eyes that look back.** Each eye used to end in a flat blue button. It now has a painted iris: slate-blue fibres running out from a ragged hazel collarette round the pupil, small dark crypts in between, and the dark limbal ring at the rim where the iris meets the white. A black pupil sits in the middle, and over both lies the clear dome of the cornea, which catches the studio light as a small glint up and to the right of the pupil, where the key light sits. Clicking the iris opens the iris and pupil card; clicking the cornea opens its own.

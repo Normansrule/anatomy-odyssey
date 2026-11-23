@@ -14,7 +14,7 @@ import { bodyParts } from './bodyMeshes.js';
 import { buildSimpleSystems, SIMPLE_FIGURE } from './bodySimple.js';
 import { buildBloodFlow } from './bloodFlow.js';
 import { buildInfection, skinPointNear } from './bodyInfection.js';
-import { buildStage, PLINTH } from './bodyStage.js';
+import { buildStage, HALO, PLINTH, spotlightHalo } from './bodyStage.js';
 import { buildEyeFronts } from './bodyEyes.js';
 import { castShadowTexture, frontShare, SPOT, SPOT_BEHIND } from './castShadow.js';
 import LANDMARKS from '../data/bodyLandmarks.json';
@@ -283,7 +283,7 @@ function buildNerves(M) {
     nerve([[x, INNER_EARS.y, INNER_EARS.z], [x * 0.5, INNER_EARS.y - 0.004, INNER_EARS.z - 0.008], [0, INNER_EARS.y - 0.014, INNER_EARS.z - 0.014]], 0.0012, 'vestibulocochlear-nerve', 'Vestibulocochlear nerve');
   }
   // The front of each eye: iris, pupil and cornea (bodyEyes.js).
-  const eyes = buildEyeFronts(M, { xs: EYES.x, y: EYES.y, front: EYES.front });
+  const eyes = buildEyeFronts(M, { xs: EYES.x, y: EYES.y, front: EYES.front, center: EYES.z });
   g.add(eyes.group);
   g.userData.eyes = eyes;
   return g;
@@ -523,6 +523,10 @@ function build({ mode = 'body', systems = DEFAULT_SYSTEMS, reducedMotion = false
   // The figure stands on a plinth beside a measuring rod (not for the skeleton dive's own plate).
   const stage = skeletonOnly ? null : buildStage(M, { height });
   if (stage) root.add(stage.group);
+  // On the dark slate the figure stands in a spotlight's glow, like a lit case in a dim gallery.
+  const halo = stage ? spotlightHalo(height) : null;
+  if (halo) root.add(halo);
+  let glow = 0;
   // The shadow the figure casts across the plinth from the light, which rides with the camera:
   // from the front it falls back, seen from behind it falls forward. Both are painted once, and
   // each frame shows the one for the side the camera is on.
@@ -649,6 +653,12 @@ function build({ mode = 'body', systems = DEFAULT_SYSTEMS, reducedMotion = false
       const t = spread();
       floor.material.opacity = 0.75 * (1 - t);
       stage?.fade(t);
+      if (halo) {
+        const want = roomIsDim() ? HALO.dark * (1 - t) : 0;
+        glow = still ? want : want + (glow - want) * Math.exp(-dt / 0.6);
+        halo.material.opacity = glow;
+        halo.visible = glow > 0.005;
+      }
       if (cast) {
         cast.level = CAST_OPACITY * (1 - t);
         for (const m of cast.sides) m.visible = groups.skin.visible && t < 0.99;

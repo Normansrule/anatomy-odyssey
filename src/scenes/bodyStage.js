@@ -63,6 +63,41 @@ function plaqueTexture(lines) {
   return tex;
 }
 
+/**
+ * The spotlight's glow round the figure: an upright oval of warm light, brightest at the chest
+ * and fading to nothing, as a lit case reads in a darkened gallery. Returns a quad that turns to
+ * face you, sized for a figure `height` meters tall, or null where there is no canvas.
+ */
+export const HALO = { width: 1.6, aspect: 1.5, dark: 0.78 };
+export function spotlightHalo(height) {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const g = canvas.getContext('2d');
+  const glow = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  glow.addColorStop(0, 'rgba(255,226,180,1)');
+  glow.addColorStop(0.4, 'rgba(255,214,160,0.6)');
+  glow.addColorStop(0.72, 'rgba(255,200,140,0.2)');
+  glow.addColorStop(1, 'rgba(255,200,140,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(HALO.width, HALO.width * HALO.aspect), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false }));
+  halo.position.set(0, height * 0.55, 0);
+  halo.renderOrder = -1; // drawn before the see-through skin, so the figure stands in it
+  halo.raycast = () => {};
+  halo.name = 'spotlight-halo';
+  // Turn it to face the camera as each frame is drawn (it takes effect on the next).
+  const q = new THREE.Quaternion();
+  halo.onBeforeRender = (renderer, scene, camera) => {
+    camera.getWorldQuaternion(q);
+    if (halo.parent) halo.parent.getWorldQuaternion(halo.quaternion).invert().multiply(q);
+  };
+  return halo;
+}
+
 function rodFaceTexture(heightCm) {
   if (typeof document === 'undefined') return null;
   const pxPerCm = 12;

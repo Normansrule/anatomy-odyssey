@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { IRIS_RADIUS, PUPIL, pupilTarget, pupilStep, ringRow } from '../src/scenes/bodyEyes.js';
+import { GAZE, IRIS_RADIUS, PUPIL, gazeAngles, nextShift, pupilTarget, pupilStep, ringRow } from '../src/scenes/bodyEyes.js';
 
 describe('the eyes', () => {
   it('draws an iris about 12 mm across', () => {
@@ -34,5 +34,36 @@ describe('the eyes', () => {
     expect(ringRow(1)).toBeCloseTo(0.5);
     expect(ringRow(0.5)).toBeGreaterThan(0);
     expect(ringRow(0.5)).toBeLessThan(ringRow(0.9));
+  });
+
+  it('looks straight at a camera straight ahead, and turns toward one off to the side', () => {
+    const eye = [0.03, 1.53, 0.08];
+    expect(gazeAngles(eye, [0.03, 1.53, 3]).yaw).toBeCloseTo(0);
+    expect(gazeAngles(eye, [0.03, 1.53, 3]).pitch).toBeCloseTo(0);
+    const side = gazeAngles(eye, [1, 1.53, 2]);
+    expect(side.yaw).toBeGreaterThan(0.3);
+    const up = gazeAngles(eye, [0.03, 2.5, 2]);
+    expect(up.pitch).toBeGreaterThan(0.3);
+  });
+
+  it('never turns further than an eye can, and looks ahead when the camera is behind', () => {
+    const eye = [0, 1.5, 0.08];
+    expect(gazeAngles(eye, [5, 1.5, 0.2]).yaw).toBe(GAZE.yaw);
+    expect(gazeAngles(eye, [0, -3, 0.5]).pitch).toBe(-GAZE.pitch);
+    expect(gazeAngles(eye, [0.5, 1.5, -2])).toEqual({ yaw: 0, pitch: 0 });
+    expect(GAZE.yaw).toBeLessThan((35 * Math.PI) / 180);
+  });
+
+  it('converges: the two eyes turn inward toward a near camera', () => {
+    const right = gazeAngles([-0.0286, 1.53, 0.08], [0, 1.53, 0.4]);
+    const left = gazeAngles([0.0273, 1.53, 0.08], [0, 1.53, 0.4]);
+    expect(right.yaw).toBeGreaterThan(0);
+    expect(left.yaw).toBeLessThan(0);
+  });
+
+  it('shifts a fixed gaze every 0.6 to 2.4 s, by under a couple of degrees', () => {
+    expect(nextShift(0)).toBeCloseTo(0.6);
+    expect(nextShift(0.999)).toBeLessThan(2.4);
+    expect(GAZE.jitter).toBeLessThan((2 * Math.PI) / 180);
   });
 });

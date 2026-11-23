@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dialTicks, rodMarks, plaqueLines, PLAQUE, PLINTH, ROD } from '../src/scenes/bodyStage.js';
+import { dialTicks, rodMarks, plaqueLines, spotlightHalo, HALO, PLAQUE, PLINTH, ROD } from '../src/scenes/bodyStage.js';
 import { breathFill, BREATH_SECONDS, swayAt, SWAY } from '../src/scenes/body.js';
 import { frontShare, projectToFloor, shadowFalloff, SPOT, SPOT_BEHIND } from '../src/scenes/castShadow.js';
 
@@ -20,6 +20,18 @@ describe('the stage', () => {
   it('stands the rod on the plinth, taller than the figure', () => {
     expect(Math.abs(ROD.x)).toBeLessThan(PLINTH.radius);
     expect(ROD.height).toBeGreaterThan(1.64);
+  });
+});
+
+describe('the spotlight glow', () => {
+  it('is an upright oval taller than it is wide, wider than the plinth', () => {
+    expect(HALO.aspect).toBeGreaterThan(1);
+    expect(HALO.width).toBeGreaterThan(2 * PLINTH.radius);
+    expect(HALO.dark).toBeLessThanOrEqual(1);
+  });
+
+  it('needs a canvas to paint, so there is none in Node', () => {
+    expect(spotlightHalo(1.64)).toBeNull();
   });
 });
 
