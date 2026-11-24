@@ -16,6 +16,7 @@ import { buildBloodFlow } from './bloodFlow.js';
 import { buildInfection, skinPointNear } from './bodyInfection.js';
 import { buildStage, HALO, PLINTH, spotlightHalo } from './bodyStage.js';
 import { buildEyeFronts } from './bodyEyes.js';
+import { buildXray, XRAY_SYSTEMS } from './bodyXray.js';
 import { castShadowTexture, frontShare, SPOT, SPOT_BEHIND } from './castShadow.js';
 import LANDMARKS from '../data/bodyLandmarks.json';
 
@@ -192,6 +193,7 @@ function measuredSystems(M, parts, opts) {
     if (extras.tissue === 'skin' && extras.card === 'skin') mesh.userData.pickPriority = -1;
     if (extras.tissue === 'skin') mesh.renderOrder = 2; // drawn after what it covers
     mesh.userData.fma = extras.fma;
+    mesh.userData.tissue = extras.tissue;
     groups[extras.system]?.add(mesh);
   }
   return groups;
@@ -478,6 +480,16 @@ function build({ mode = 'body', systems = DEFAULT_SYSTEMS, reducedMotion = false
   groups.skin?.traverse((o) => {
     if (o.isMesh) skinMeshes.push(o);
   });
+  function setXray(on) {
+    if (!xrayView || apart) return false;
+    xray = on;
+    const meshes = [];
+    for (const grp of Object.values(groups)) grp.traverse((o) => o.isMesh && meshes.push(o));
+    xrayView.apply(meshes, on);
+    showGroups();
+    for (const o of [stage?.group, floor, ...Object.values(shadows)]) if (o) o.visible = !on;
+    return true;
+  }
   let lifted = null; // the system the pointer is on, raised off the floor like a plate picked up
   const shadows = {};
   for (const [id, grp] of Object.entries(groups)) {
@@ -527,6 +539,13 @@ function build({ mode = 'body', systems = DEFAULT_SYSTEMS, reducedMotion = false
   const halo = stage ? spotlightHalo(height) : null;
   if (halo) root.add(halo);
   let glow = 0;
+  // The X-ray view (only for the measured body, whose parts know their tissue).
+  const xrayView = parts && !skeletonOnly ? buildXray(height) : null;
+  if (xrayView) root.add(xrayView.film);
+  let xray = false;
+  const showGroups = () => {
+    for (const [id, grp] of Object.entries(groups)) grp.visible = xray ? XRAY_SYSTEMS.includes(id) : shown.includes(id);
+  };
   // The shadow the figure casts across the plinth from the light, which rides with the camera:
   // from the front it falls back, seen from behind it falls forward. Both are painted once, and
   // each frame shows the one for the side the camera is on.
@@ -583,12 +602,13 @@ function build({ mode = 'body', systems = DEFAULT_SYSTEMS, reducedMotion = false
     setSystems(list) {
       if (skeletonOnly) return;
       shown = [...list];
-      for (const [id, grp] of Object.entries(groups)) grp.visible = list.includes(id);
+      showGroups();
       place(false);
     },
     /** Take the systems apart into a row (true) or put them back together (false). */
     setApart(on, { instant = false } = {}) {
       if (skeletonOnly) return;
+      if (on && xray) setXray(false); // a row of systems is seen as themselves
       apart = on;
       if (!on) lifted = null;
       place(true);
@@ -596,6 +616,11 @@ function build({ mode = 'body', systems = DEFAULT_SYSTEMS, reducedMotion = false
     },
     get apart() {
       return apart;
+    },
+    /** See the body as an X-ray film (true) or as itself (false). False if it cannot be. */
+    setXray,
+    get xray() {
+      return xray;
     },
     /** How wide the row is when apart, in meters, for framing it. */
     apartWidth() {
@@ -653,15 +678,17 @@ function build({ mode = 'body', systems = DEFAULT_SYSTEMS, reducedMotion = false
       const t = spread();
       floor.material.opacity = 0.75 * (1 - t);
       stage?.fade(t);
+      if (xray && stage) stage.group.visible = false;
+      floor.visible = !xray;
       if (halo) {
         const want = roomIsDim() ? HALO.dark * (1 - t) : 0;
         glow = still ? want : want + (glow - want) * Math.exp(-dt / 0.6);
         halo.material.opacity = glow;
-        halo.visible = glow > 0.005;
+        halo.visible = glow > 0.005 && !xray;
       }
       if (cast) {
         cast.level = CAST_OPACITY * (1 - t);
-        for (const m of cast.sides) m.visible = groups.skin.visible && t < 0.99;
+        for (const m of cast.sides) m.visible = groups.skin.visible && t < 0.99 && !xray;
       }
       // The figure sways over its ankles; taken apart into a row, each system stands still.
       clock += dt;
@@ -700,6 +727,7 @@ function build({ mode = 'body', systems = DEFAULT_SYSTEMS, reducedMotion = false
       eyes?.update(dt, { dim: roomIsDim(), still });
     },
     dispose() {
+      xrayView?.dispose();
       disposeTree(root);
       M.dispose();
     },

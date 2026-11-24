@@ -9,6 +9,12 @@
 // black, the probe at the top, an ECG along the bottom. The control turns the
 // probe through the four standard views. Until the bundle loads, the drawn
 // heart stands in.
+//
+// It is also a trainer. The Finding buttons draw what a trainee learns to spot
+// (fluid round the heart, a thick wall, a large weak heart) onto the slice,
+// with calipers measuring the left ventricle live; the heart beside the screen
+// stays healthy, for comparison. Practice hides the chamber names, and a
+// mystery scan picks a finding for you to name.
 import * as THREE from 'three/webgpu';
 import { materialBank, pick, disposeTree, seeded, COLORS } from './kit.js';
 import { heartbeatScale } from './body.js';
@@ -17,6 +23,7 @@ import { buildHeart } from './heart.js';
 import { aorticRootOf, RESTING_BPM } from './heartMeasured.js';
 import { organFrame, partOf, partsWhere, cutAway, keepNear, sectionLoops } from './organKit.js';
 import { scanViews, viewAt, toImage, imageRight, ecgTrace, dot } from '../science/scanSlice.js';
+import { FINDINGS, findingOf, withFinding, measureLV } from '../science/echoFindings.js';
 import LANDMARKS from '../data/bodyLandmarks.json';
 
 export const VIEW_TEXT = {
@@ -162,6 +169,19 @@ export function buildHeartScan({ reducedMotion = false } = {}) {
 
   // The current slice, flattened onto the screen (meters across, meters deep).
   let slice = { wall: [], valves: [], vessels: [], labels: [], name: '' };
+  // The trainer: the finding drawn on the slice, whether the chambers are named,
+  // and a mystery finding waiting to be named.
+  let finding = 'normal';
+  let labelsOn = true;
+  let mystery = null;
+  let shown = { wall: [], sac: null, beat: 1 };
+  let measure = null;
+  let redraw = false;
+  const reshow = () => {
+    shown = withFinding(slice.wall, slice.lv, mystery ?? finding);
+    measure = measureLV(shown.wall, slice.lv);
+    redraw = true;
+  };
   let s = 0;
   let dirty = true;
   let sinceCut = 1;
@@ -211,6 +231,7 @@ export function buildHeartScan({ reducedMotion = false } = {}) {
       name: v.near.name,
       lv: toImage(H.chambers.leftVentricle.center, v, right),
     };
+    reshow();
     dirty = false;
     sinceCut = 0;
   }
@@ -233,7 +254,7 @@ export function buildHeartScan({ reducedMotion = false } = {}) {
   let ecgX = 0;
   function draw(phase, rate, live) {
     if (!ctx) return;
-    const squeeze = 1 - (1 - heartbeatScale(phase)) * 3; // the beat, made easy to see
+    const squeeze = 1 - (1 - heartbeatScale(phase)) * 3 * shown.beat; // the beat, made easy to see
     const at = slice.lv;
     ctx.save();
     ctx.fillStyle = '#000';
@@ -249,24 +270,45 @@ export function buildHeartScan({ reducedMotion = false } = {}) {
     tissueGrain.setTransform(shift);
     ctx.fillStyle = bloodGrain;
     ctx.fillRect(0, 0, W, H_PX);
+    if (shown.sac) {
+      // Fluid round the heart: sound passes straight through it, so the band is black,
+      // and the sac and the chest beyond it echo grey and bright.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H_PX);
+      trace([shown.sac], at, squeeze, true);
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = tissueGrain;
+      ctx.fill('evenodd');
+      ctx.restore();
+      ctx.beginPath();
+      trace([shown.sac, ...shown.wall.slice(0, 1)], at, squeeze, true);
+      ctx.fillStyle = '#000';
+      ctx.fill('evenodd');
+      ctx.strokeStyle = 'rgba(245,245,238,0.8)';
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      trace([shown.sac], at, squeeze, true);
+      ctx.stroke();
+    }
     // Muscle: everything between the outer surface and the chamber linings.
     ctx.beginPath();
-    trace(slice.wall, at, squeeze, true);
+    trace(shown.wall, at, squeeze, true);
     ctx.fillStyle = 'rgba(70,70,68,1)';
     ctx.fill('evenodd');
     ctx.fillStyle = tissueGrain;
     ctx.fill('evenodd');
     // Edges echo brightest: the sac round the heart, the linings, the valves and vessel walls.
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(235,235,228,0.55)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = shown.sac ? 'rgba(220,220,214,0.4)' : 'rgba(235,235,228,0.55)';
+    ctx.lineWidth = shown.sac ? 1.6 : 3;
     ctx.beginPath();
-    trace(slice.wall.slice(0, 1), at, squeeze, true);
+    trace(shown.wall.slice(0, 1), at, squeeze, true);
     ctx.stroke();
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = 'rgba(220,220,214,0.4)';
     ctx.beginPath();
-    trace(slice.wall.slice(1), at, squeeze, true);
+    trace(shown.wall.slice(1), at, squeeze, true);
     trace(slice.vessels, at, squeeze, false);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(250,250,244,0.85)';
@@ -291,7 +333,29 @@ export function buildHeartScan({ reducedMotion = false } = {}) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffd86b';
-    for (const [t, x, y] of slice.labels) ctx.fillText(t, ...px([x, y], at, squeeze));
+    if (labelsOn && !mystery) for (const [t, x, y] of slice.labels) ctx.fillText(t, ...px([x, y], at, squeeze));
+    // Calipers across the left ventricle, measured on the moving picture, as a sonographer does.
+    if (measure) {
+      const [x0, y0] = px([measure.left, measure.y], at, squeeze);
+      const [x1] = px([measure.right, measure.y], at, squeeze);
+      ctx.strokeStyle = '#6fe3ff';
+      ctx.fillStyle = '#6fe3ff';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (const x of [x0, x1]) {
+        ctx.beginPath();
+        ctx.moveTo(x - 6, y0 - 6);
+        ctx.lineTo(x + 6, y0 + 6);
+        ctx.moveTo(x - 6, y0 + 6);
+        ctx.lineTo(x + 6, y0 - 6);
+        ctx.stroke();
+      }
+    }
     // The machine's own marks: view, depth scale, heart rate.
     ctx.textAlign = 'left';
     ctx.fillStyle = '#e8edf2';
@@ -300,6 +364,21 @@ export function buildHeartScan({ reducedMotion = false } = {}) {
     ctx.font = '500 15px Archivo, system-ui, sans-serif';
     ctx.fillStyle = '#9aa7b4';
     ctx.fillText(`Depth ${Math.round(depth * 100)} cm`, 22, 54);
+    // The measurements, live, in the machine's caliper color.
+    if (measure) {
+      ctx.fillStyle = '#6fe3ff';
+      ctx.font = '600 16px Archivo, system-ui, sans-serif';
+      ctx.fillText(`LV ${cm(measure.lvid * squeeze)} cm`, 22, 86);
+      ctx.fillText(`LV wall ${cm(measure.lateral)} cm`, 22, 108);
+    }
+    ctx.fillStyle = mystery ? '#ffd86b' : '#e8edf2';
+    ctx.font = '600 16px Archivo, system-ui, sans-serif';
+    ctx.fillText(mystery ? 'Mystery scan: what is it?' : findingOf(finding).name, 22, H_PX - 92);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#7dffa1';
+    ctx.font = '500 15px Archivo, system-ui, sans-serif';
+    ctx.fillText(`EF ${findingOf(mystery ?? finding).ef}%`, W - 22, 54);
+    ctx.textAlign = 'left';
     ctx.textAlign = 'right';
     ctx.fillStyle = '#7dffa1';
     ctx.font = '600 22px Archivo, system-ui, sans-serif';
@@ -336,6 +415,62 @@ export function buildHeartScan({ reducedMotion = false } = {}) {
     texture.needsUpdate = true;
   }
 
+  // The trainer's buttons.
+  const findingText = (id) => findingOf(id).look;
+  const findingGroup = {
+    label: 'Finding',
+    options: FINDINGS.map((f) => ({ label: f.label, value: f.id })),
+    value: 'normal',
+    set(v) {
+      if (mystery) {
+        // A guess at the mystery scan: say whether it was right, then show what it was.
+        const was = mystery;
+        mystery = null;
+        finding = was;
+        findingGroup.value = was;
+        practiceGroup.value = labelsOn ? 'labels' : 'blind';
+        reshow();
+        const f = findingOf(was);
+        return `${v === was ? 'Right' : `Not quite: you said ${findingOf(v).name.toLowerCase()}`}. This is ${f.name.toLowerCase()}. ${f.look}`;
+      }
+      finding = v;
+      findingGroup.value = v;
+      reshow();
+      return findingText(v);
+    },
+  };
+  const practiceGroup = {
+    label: 'Practice',
+    options: [
+      { label: 'Names on', value: 'labels' },
+      { label: 'Names off', value: 'blind' },
+      { label: 'Mystery scan', value: 'mystery' },
+    ],
+    value: 'labels',
+    set(v, pickRandom = Math.random) {
+      practiceGroup.value = v;
+      if (v === 'mystery') {
+        const others = FINDINGS.filter((f) => f.id !== (mystery ?? finding));
+        mystery = others[Math.min(others.length - 1, Math.floor(pickRandom() * others.length))].id;
+        findingGroup.value = null;
+        reshow();
+        return 'Mystery scan: the chamber names are hidden and one finding is drawn on the screen. Turn the probe through the views, look at the wall, the space round the heart and how hard it squeezes, then press the Finding you think it is.';
+      }
+      if (mystery) {
+        finding = mystery;
+        findingGroup.value = mystery;
+        mystery = null;
+        reshow();
+      }
+      labelsOn = v === 'labels';
+      redraw = true;
+      return labelsOn
+        ? 'Chamber names on: RA and RV are the right atrium and ventricle, LA and LV the left. On an echo screen the left ventricle shows on the right.'
+        : 'Chamber names off. Name each chamber yourself: the probe is at the top, the left ventricle shows on the right of the screen, and the atria sit deepest, furthest from the probe.';
+    },
+  };
+  const cm = (m) => (m * 100).toFixed(1);
+
   // The control: turn the probe through the views.
   const controls = {
     label: 'Probe view',
@@ -346,11 +481,13 @@ export function buildHeartScan({ reducedMotion = false } = {}) {
     value: 0,
     format: (v) => viewAt(views, v).near.name,
     presets: views.map((v, i) => ({ label: v.name, value: i })),
+    groups: [findingGroup, practiceGroup],
     set(v) {
       controls.value = v;
       s = v;
       dirty = true;
-      return VIEW_TEXT[viewAt(views, v).near.id];
+      const text = VIEW_TEXT[viewAt(views, v).near.id];
+      return mystery ? `${text} Which finding is this? Press one under Finding to answer.` : text;
     },
   };
   controls.set(0);
@@ -383,6 +520,7 @@ export function buildHeartScan({ reducedMotion = false } = {}) {
     focus: sideways.clone().multiplyScalar(SIDE / 2).toArray(),
     controls,
     picture: () => slice, // what the screen shows: outlines (meters across, meters deep) and labels
+    shown: () => ({ ...shown, measure, finding: mystery ?? finding, mystery: Boolean(mystery), labels: labelsOn && !mystery }),
     depth,
     update(dt, env = {}) {
       sinceCut += dt;
@@ -391,7 +529,8 @@ export function buildHeartScan({ reducedMotion = false } = {}) {
       if (reducedMotion) pivot.quaternion.copy(facing);
       else pivot.quaternion.slerp(facing, 1 - Math.exp(-dt * 4));
       if (reducedMotion) {
-        if (sinceCut === 0) draw(phase, rate, false);
+        if (sinceCut === 0 || redraw) draw(phase, rate, false);
+        redraw = false;
         return;
       }
       const beats = (dt * rate) / 60;

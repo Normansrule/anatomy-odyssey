@@ -3,7 +3,9 @@
 // actin-myosin and inflammation scenes).
 //
 // controls = { label, unit, min, max, step, value, format?(v), presets[],
-//              set(v) → readout, playing?, readout? }
+//              set(v) → readout, playing?, readout?, groups? }
+// Each of `groups` is a row of toggle buttons: { label, options: [{ label, value }],
+// value, set(v) → readout }; the pressed button is the one matching `value`.
 // Scenes that animate on their own keep `value` and `readout` current;
 // the panel polls them every frame through sync().
 import { el, clear } from './dom.js';
@@ -14,6 +16,7 @@ export function createSceneControls({ panel, label, value, range, presets, reado
   let lastReadout = null;
   let playButton = null;
   let lastPlaying = null;
+  let groupButtons = [];
 
   const show = (v) => {
     const f = controls.format ? controls.format(v) : String(Math.round(v * 100) / 100);
@@ -30,6 +33,10 @@ export function createSceneControls({ panel, label, value, range, presets, reado
     show(v);
   });
 
+  function updateGroups() {
+    for (const { group, option, button } of groupButtons) button.setAttribute('aria-pressed', String(group.value === option.value));
+  }
+
   function updatePlay() {
     if (!playButton || !controls) return;
     lastPlaying = Boolean(controls.playing);
@@ -42,6 +49,7 @@ export function createSceneControls({ panel, label, value, range, presets, reado
       controls = next ?? null;
       clear(presets);
       playButton = null;
+      groupButtons = [];
       if (!controls) {
         panel.hidden = true;
         return;
@@ -75,7 +83,26 @@ export function createSceneControls({ panel, label, value, range, presets, reado
           }));
         }
       }
+      for (const group of controls.groups ?? []) {
+        const row = el('div', { class: 'scene-controls__group', role: 'group', 'aria-label': group.label }, el('span', { class: 'scene-controls__group-label', text: group.label }));
+        for (const option of group.options) {
+          const button = el('button', {
+            class: 'preset preset--toggle',
+            text: option.label,
+            'aria-pressed': 'false',
+            onclick: () => {
+              readout.textContent = group.set(option.value);
+              lastReadout = readout.textContent;
+              updateGroups();
+            },
+          });
+          groupButtons.push({ group, option, button });
+          row.append(button);
+        }
+        presets.append(row);
+      }
       updatePlay();
+      updateGroups();
       readout.textContent = controls.set(controls.value);
       lastValue = controls.value;
       lastReadout = readout.textContent;
@@ -89,6 +116,7 @@ export function createSceneControls({ panel, label, value, range, presets, reado
     sync() {
       if (!controls || panel.hidden) return;
       if (Boolean(controls.playing) !== lastPlaying) updatePlay();
+      if (groupButtons.length) updateGroups();
       if (controls.value !== lastValue) {
         lastValue = controls.value;
         range.value = controls.value;

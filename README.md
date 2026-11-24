@@ -7,7 +7,7 @@
 [![CI](https://github.com/Normansrule/anatomy-odyssey/actions/workflows/ci.yml/badge.svg)](https://github.com/Normansrule/anatomy-odyssey/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/code-MIT-1b2120)](LICENSE)
 ![Version](https://img.shields.io/badge/version-0.22.0-a3242f)
-![Tests](https://img.shields.io/badge/tests-580%20passing-276a40)
+![Tests](https://img.shields.io/badge/tests-591%20passing-276a40)
 
 [**Open the web app**](https://normansrule.github.io/anatomy-odyssey/) ·
 [Download the desktop app](https://github.com/Normansrule/anatomy-odyssey/releases/latest) ·
@@ -49,6 +49,7 @@ Anatomy Odyssey is a three-dimensional (3D) model of the human body, drawn like 
 - **A map by scale, a tour, quizzes and a glossary.** The map (press M) lays out every dive on one size axis; the tour narrates a dive with captions you can have read aloud.
 - **Front and back plates.** A button under the whole body turns it round, as a wall chart comes as a front and a back plate: the labels move to the parts seen from behind (trapezius, latissimus dorsi, the deep back muscles, the rotator cuff, gluteus maximus, the hamstrings), and each sits on the surface that faces you.
 - **Take it apart.** "Take apart" lifts each body system out of the whole and stands them in a row, skin first, then muscle, bone, nerves, blood vessels, lungs, gut, kidneys, glands and the immune system, each on its own floor shadow with its name underneath, the way an exploded diagram lays out a machine. Each figure steps out on a spring, a beat after the one before; "Put together" walks them back in reverse. The row turns round with "See the back" too. Point at a system in the row and it lifts off the floor; each caption gives the system's headline figure and opens its card. Standing alone, the skin fills in to a solid figure. Press A to take it apart and B to turn it round.
+- **X-ray and a heart scan trainer.** "X-ray" (or X) shows the whole body as a film: bone white, soft tissue grey, the lungs dark. On the Heart scan step, Finding draws pericardial effusion, a thick wall or a large weak heart onto the echo, with live calipers and ejection fraction, and Practice hides the chamber names or sets a mystery scan to name.
 - **Named nerves.** The sciatic nerve and its tibial and common fibular branches, the femoral, the brachial plexus, the median, ulnar and radial nerves and both vagus nerves run where they do in life, in atlas yellow, each opening its own card.
 - **Sound, if you want it.** Off by default. Turn it on and toggles tick, cards pop, the body breathes as it comes apart, and each plate chimes lower the deeper you go. Every sound is synthesized in the browser, with no files and no downloads.
 - **A stage and a measuring rod.** The body stands on a turntable plinth with an engraved dial, beside a stadiometer whose headboard rests on the crown at 1.64 m, and its lungs breathe 14 times a minute.
@@ -85,6 +86,10 @@ Anatomy Odyssey is a three-dimensional (3D) model of the human body, drawn like 
 <tr>
 <td align="center" width="50%"><img src="docs/media/gaze.webp" alt="Two close-ups of the figure's eyes seen from a three-quarter view: above, before, the irises look straight ahead and appear as ovals off to the side; below, after, both irises have turned to face the viewer" width="300" /><br /><sub><b>It looks at you.</b> Orbit round and the eyes follow, in quick jumps like real ones.</sub></td>
 <td align="center" width="50%"><img src="docs/media/spotlight.webp" alt="The whole body on the dark theme, before and after: on the right the figure stands in a warm oval glow of spotlight, brightest at the chest, against the dark slate" width="420" /><br /><sub><b>A lit case.</b> On the dark theme the figure stands in a spotlight's glow.</sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="docs/media/echo-trainer.webp" alt="The scanner screen in the four-chamber view with the Fluid finding: a black band separates the grey speckled heart muscle from a bright line of the sac round it, calipers cross the left ventricle, and the screen reads LV 3.4 cm, LV wall 0.9 cm, EF 60% and Pericardial effusion" width="420" /><br /><sub><b>A heart scan trainer.</b> Draw a finding on the echo, measure it with calipers, or name a mystery scan.</sub></td>
+<td align="center" width="50%"><img src="docs/media/xray.webp" alt="The whole body as an X-ray: white bones brightest along their edges, a grey outline of soft tissue and dark lung fields between the ribs, on a black film with an R marker" width="260" /><br /><sub><b>The body as an X-ray.</b> Bone white, lungs dark, on a film.</sub></td>
 </tr>
 <tr>
 <td align="center" colspan="2"><img src="docs/media/by-the-numbers.webp" alt="The heart plate: under the HEART heading the plate prints 100,000 beats a day in big condensed type, and the card on the right opens on three figures, 100,000 beats a day, 5 L of blood pumped a minute at rest and 300 g, above the numbered key" width="860" /><br /><sub><b>By the numbers.</b> Each plate prints its headline figure, and each card opens on three.</sub></td>

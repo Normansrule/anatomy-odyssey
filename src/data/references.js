@@ -16,6 +16,14 @@ export const REFERENCES = {
     text: 'Mitchell, C., et al. "Guidelines for Performing a Comprehensive Transthoracic Echocardiographic Examination in Adults." Journal of the American Society of Echocardiography 32(1):1–64, 2019.',
     url: 'https://doi.org/10.1016/j.echo.2018.06.004',
   },
+  'ase-chambers': {
+    text: 'Lang, R. M., et al. "Recommendations for Cardiac Chamber Quantification by Echocardiography in Adults." Journal of the American Society of Echocardiography 28(1):1–39, 2015.',
+    url: 'https://doi.org/10.1016/j.echo.2014.10.003',
+  },
+  'radiopaedia-cxr': {
+    text: 'Radiopaedia.org. "Chest radiograph" and related articles on reading plain films (CC BY-NC-SA 3.0).',
+    url: 'https://radiopaedia.org/articles/chest-radiograph',
+  },
   openstax: {
     text: 'Betts, J. G., et al. Anatomy and Physiology 2e. OpenStax, 2022 (CC BY 4.0).',
     url: 'https://openstax.org/details/books/anatomy-and-physiology-2e',

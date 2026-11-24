@@ -216,13 +216,37 @@ async function main() {
       }
     },
   }, el('span', { class: 'system-chip__turn', 'aria-hidden': 'true', text: '⇹' }), el('span', { class: 'system-chip__label', text: 'Take apart' }));
-  $('systems').append(turnButton, apartButton);
+  // The X-ray: the body as the shadow it casts on a film, bone white and lungs black.
+  const xrayButton = el('button', {
+    class: 'system-chip system-chip--turn system-chip--xray',
+    'aria-keyshortcuts': 'X',
+    'aria-pressed': 'false',
+    type: 'button',
+    onclick: async () => {
+      const built = engine.current?.built;
+      if (!built?.setXray || engine.busy) return;
+      if (built.apart) {
+        const f = plateFrame();
+        const widthFraction = Math.min(1, Math.max(0.3, (f.right - f.left) / app.getBoundingClientRect().width));
+        await engine.setApart(false, { widthFraction });
+      }
+      if (!built.setXray(!built.xray)) return;
+      sound.whoosh(built.xray);
+      showFacing(engine.facing());
+      if (built.xray) openCard('x-ray');
+    },
+  }, el('span', { class: 'system-chip__turn', 'aria-hidden': 'true', text: '◩' }), el('span', { class: 'system-chip__label', text: 'X-ray' }));
+  $('systems').append(turnButton, xrayButton, apartButton);
   /** Say which side is in view and whether the body is apart: on the buttons, and under the plate's heading. */
   function showFacing(facing) {
     const apart = !!engine.current?.built.apart;
     turnButton.querySelector('.system-chip__label').textContent = facing === 'back' ? 'See the front' : 'See the back';
     apartButton.querySelector('.system-chip__label').textContent = apart ? 'Put together' : 'Take apart';
-    const notes = [facing === 'back' && 'seen from behind', apart && 'systems apart'].filter(Boolean);
+    const xray = !!engine.current?.built.xray;
+    xrayButton.setAttribute('aria-pressed', String(xray));
+    xrayButton.hidden = !engine.current?.built.setXray;
+    app.classList.toggle('is-xray', xray); // the plate's heading lifts off the dark film
+    const notes = [facing === 'back' && 'seen from behind', apart && 'systems apart', xray && 'X-ray'].filter(Boolean);
     $('plate-dive').textContent = [state.dive.title, ...notes].join(' · ');
     // Apart, each system's caption carries its own figure, so the plate's steps aside.
     $('plate-fact').classList.toggle('is-tucked', apart);
@@ -1166,6 +1190,8 @@ async function main() {
       soundButton.click();
     } else if ((e.key === 'a' || e.key === 'A') && apartButton.isConnected && !apartButton.closest('[hidden]')) {
       apartButton.click(); // take the body apart, or put it together
+    } else if ((e.key === 'x' || e.key === 'X') && xrayButton.isConnected && !xrayButton.closest('[hidden]') && !xrayButton.hidden) {
+      xrayButton.click(); // see the body as an X-ray, or as itself
     } else if ((e.key === 'b' || e.key === 'B') && turnButton.isConnected && !turnButton.closest('[hidden]')) {
       turnButton.click(); // see the back, or the front again
     }

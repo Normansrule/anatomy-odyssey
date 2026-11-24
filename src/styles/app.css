@@ -777,6 +777,11 @@ button:active:not(:disabled):not([aria-disabled='true']),
   margin: 0;
 }
 
+/* Over the dark X-ray film, the plate's heading keeps a halo of paper so it still reads. */
+.app.is-xray .plate-head p {
+  text-shadow: 0 0 3px var(--sheet), 0 0 8px var(--sheet), 0 0 14px var(--sheet);
+}
+
 /* The welcome panel carries its own heading. */
 .app:has(.intro:not([hidden])) .plate-head p {
   display: none;
@@ -1837,7 +1842,23 @@ button:active:not(:disabled):not([aria-disabled='true']),
   font-size: var(--step--1);
 }
 
-.preset--play[aria-pressed='true'] {
+.scene-controls__group {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.scene-controls__group-label {
+  min-width: 4.5em;
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.preset--play[aria-pressed='true'],
+.preset--toggle[aria-pressed='true'] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--sheet);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.0
+
+- **A heart scan trainer.** The Heart scan step now teaches what trainee doctors learn to spot on an echo. Under Finding, choose Fluid, Thick wall or Large, weak and the scanner screen draws it onto the slice of the real heart: fluid in the sac round the heart (pericardial effusion) as a black, echo-free band with the bright sac pushed away and the chest grey beyond it; a thick wall (left ventricular hypertrophy) growing into a small, hard-squeezing left ventricle; and a large, weak heart (dilated cardiomyopathy) ballooned, thin-walled and barely moving. Calipers measure the left ventricle across its middle as it beats, with its width and wall thickness and the ejection fraction on screen, and the text says what to look for and why. The 3D heart beside the screen stays healthy, for comparison.
+- **Practice.** Names off hides the chamber labels so you name them yourself. Mystery scan draws a finding without saying which: turn the probe through the views, then press the finding you think it is, and the trainer says whether you were right and shows what it was.
+- **The body as an X-ray.** A new X-ray button (or press X) on the whole body shows it as the shadow it casts on a film: each bone white and brightest along its hard outer shell, overlapping bones adding up as on a real film, the soft tissue a grey outline, the lungs dark with air and the heart's shadow between them, on a dark film with its R side marker. Vessels, nerves and muscle leave no shadow of their own, as without contrast dye. The new X-ray card explains how a film is read. Taking the body apart leaves the X-ray.
+
 ## 0.35.0
 
 - **It looks at you.** The eyes now turn to meet the camera. Orbit round the figure and its gaze follows you, up to about 30 degrees to either side and 20 up or down, as far as eyes turn before the head would have to; go round behind it and they settle straight ahead. Each eye aims on its own, so close up they converge on you. They move the way real eyes do, in quick jumps (saccades) rather than a smooth slide, and a fixed gaze is never quite still: every second or two it shifts by about a degree. The glint of the light stays where the light is as the eye turns under it. With reduced motion the eyes still meet you but make no small shifts.

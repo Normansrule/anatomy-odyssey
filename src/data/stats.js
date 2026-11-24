@@ -143,6 +143,11 @@ export const STATS = {
     { value: '2–4', unit: 'MHz', label: 'sound used to see an adult heart through the chest' },
     { value: '4', unit: 'views', label: 'every trainee learns first' },
   ],
+  'x-ray': [
+    { value: '1895', unit: 'year', label: 'Wilhelm Röntgen made the first X-ray picture, of his wife’s hand' },
+    { value: '0.02', unit: 'mSv', label: 'for a chest film, about two to three days of natural background radiation' },
+    { value: '0.5', unit: 'ratio', label: 'heart width to chest width, above which a heart looks enlarged on a film taken from the back' },
+  ],
   heart: [
     { value: '100,000', unit: 'beats', label: 'a day' },
     { value: '5', unit: 'L', label: 'of blood pumped a minute at rest' },
