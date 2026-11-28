@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.38.0
+
+- **Closer to the real cell.** Each mitochondrion now has a see-through outer membrane with its folded inner membrane (the cristae) inside, shelves reaching in from alternate sides as in a cutaway drawing, and it is the folds that glow as the mitochondrion works. Chromatin winds through the nucleus as beaded fibres, DNA wrapped round histones, instead of loose beads, and the nuclear pores sit flush in the envelope as small rings.
+- **Energy you can see.** Sparks of fresh ATP stream out of the mitochondria into the cytosol, faster and brighter the harder they work; cut the oxygen and they stop. With reduced motion there are no sparks.
+- **The slide keeps its edges.** Zoomed in on the cell, everything stays inside the dark microscope field instead of spilling onto the paper around it. On the welcome panel the scale bar no longer pokes into the corner of the card.
+
 ## 0.37.0
 
 - **A living cell you can play.** A new module, the Living cell lab, puts a whole human cell on the plate and runs it. Underneath is a small simulation of how a cell keeps itself alive: it takes glucose in through its transporters, burns it in glycolysis and, with oxygen, in its mitochondria (2 ATP from glycolysis, about 28 more from the mitochondria); it spends ATP on its sodium-potassium pump, on making proteins, on copying DNA and on repair; water follows salt across its membrane; calcium floods in when it is pressed; lactic acid builds up without oxygen. It can grow and divide, and it can die three ways, each as it happens in the body: it bursts, it dies of energy failure (necrosis), or it takes itself apart (apoptosis). Everything you see follows the numbers: the membrane swells and shrinks, mitochondria glow as hard as they work, vesicles stream from the ER through the Golgi to the surface as fast as the cell can afford, lysosomes light up when a starving cell eats its own parts, and in mitosis the chromatin condenses into chromosomes that line up, are pulled apart along the spindle and pinch off into two cells. Human cells have no wall, and the cards say so.

@@ -784,7 +784,7 @@ button:active:not(:disabled):not([aria-disabled='true']),
 }
 
 /* The welcome panel carries its own heading. */
-.app:has(.intro:not([hidden])) .plate-head p {
+.app:has(.intro:not([hidden])) :is(.plate-head p, .scalebar) {
   display: none;
 }
 
@@ -2805,6 +2805,8 @@ button:active:not(:disabled):not([aria-disabled='true']),
   background-position: calc(var(--gauge-w) + var(--s-3)) calc(var(--bar-h) + var(--s-3));
   background-size:
     calc(100% - var(--gauge-w) - var(--s-3) * 2 - var(--lab-w)) calc(100% - var(--bar-h) - var(--track-h) - var(--s-3) * 2);
+  /* Whatever the camera brings close stays inside the slide; nothing spills onto the paper. */
+  clip-path: inset(calc(var(--bar-h) + var(--s-3)) calc(var(--lab-w) + var(--s-3)) calc(var(--track-h) + var(--s-3)) calc(var(--gauge-w) + var(--s-3)));
 }
 
 .app.is-darkfield:not(.has-lab):not(:has(.panel:not([hidden]))) {
@@ -3614,6 +3616,7 @@ button:active:not(:disabled):not([aria-disabled='true']),
   .app.is-darkfield .view {
     background-position: var(--gauge-w) var(--bar-h);
     background-size: calc(100% - var(--gauge-w)) calc(100% - var(--bar-h) - var(--track-h));
+    clip-path: inset(var(--bar-h) 0 var(--track-h) var(--gauge-w));
   }
 }
 

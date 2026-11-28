@@ -21,6 +21,31 @@ describe('the living-cell scene', () => {
     for (const id of ['cell-membrane', 'cytosol', 'nucleus', 'nucleolus', 'chromatin', 'mitochondrion', 'rough-er', 'smooth-er', 'golgi', 'lysosome', 'peroxisome', 'centrosome', 'cytoskeleton', 'ribosome', 'transport-vesicle']) expect([...ids]).toContain(id);
   });
 
+  it('draws each mitochondrion with its folded inner membrane, and sparks of ATP leaving only while it works', () => {
+    const lively = buildLivingCell({ reducedMotion: false });
+    const meshes = [];
+    lively.root.traverse((o) => o.isInstancedMesh && meshes.push(o));
+    const outer = meshes.find((m) => m.userData.cardId === 'mitochondrion');
+    const inner = meshes.find((m) => m !== outer && m.count === outer.count && m.material.side === THREE.DoubleSide);
+    expect(inner).toBeTruthy();
+    const sparks = meshes.find((m) => m.count === 140);
+    expect(sparks).toBeTruthy();
+    const size = () => {
+      const m = new THREE.Matrix4();
+      let total = 0;
+      for (let i = 0; i < sparks.count; i++) total += (sparks.getMatrixAt(i, m), m.getMaxScaleOnAxis());
+      return total;
+    };
+    lively.lab.setEnv({ ...NORMAL_ENV });
+    for (let i = 0; i < 20; i++) lively.update(0.1, {});
+    expect(size()).toBeGreaterThan(10);
+    // Without oxygen the mitochondria stop, and so do the sparks.
+    lively.lab.setEnv({ ...NORMAL_ENV, oxygen: 0 });
+    for (let i = 0; i < 100; i++) lively.update(0.1, {});
+    expect(size()).toBeLessThan(0.01);
+    lively.dispose();
+  });
+
   it('plays a mission through its lab handle, and tells its listeners', () => {
     const events = [];
     const off = built.lab.on((type) => events.push(type));

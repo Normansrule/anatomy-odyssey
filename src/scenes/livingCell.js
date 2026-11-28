@@ -20,6 +20,7 @@
 // held in shape from inside by its cytoskeleton.
 import * as THREE from 'three/webgpu';
 import { abs, acos, clamp, dot, exp, float, materialOpacity, normalize, normalView, positionLocal, positionViewDirection, pow, uniform, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { materialBank, pick, seeded, disposeTree, fibonacciSphere, capsuleBetween } from './kit.js';
 import { NORMAL_ENV, initialCell, step, poke as pokeCell, uvFlash, vitals, forecast, rates } from '../science/cellModel.js';
 import { newGame, openMission, toPredict, answer as answerGame, startRun, tickRun, MISSIONS } from '../science/cellGame.js';
@@ -63,27 +64,48 @@ export function mitosisStages(m) {
   };
 }
 
-/** Canvas stripes for the folded inner membrane of a mitochondrion (cristae). */
-function cristaeTexture() {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, 256, 64);
-  g.strokeStyle = '#b8b0a8';
-  g.lineWidth = 5;
-  for (let x = 10; x < 256; x += 22) {
-    g.beginPath();
-    g.moveTo(x, 4);
-    g.bezierCurveTo(x + 10, 20, x - 8, 40, x + 4, 60);
-    g.stroke();
+/**
+ * The folded inner membrane of a mitochondrion (cristae): wavy shelves across the
+ * long axis, each reaching in from alternate sides, as cutaway drawings show them.
+ * Sits inside the outer capsule (radius 0.38, long axis along x).
+ */
+function cristaeGeometry() {
+  const parts = [];
+  const N = 9;
+  for (let i = 0; i < N; i++) {
+    const x = -0.98 + (1.96 * i) / (N - 1);
+    const r = 0.31;
+    const side = i % 2 ? 1 : -1;
+    const shape = new THREE.Shape();
+    const a0 = side > 0 ? -0.35 : Math.PI - 0.35;
+    const span = Math.PI * 1.55;
+    for (let k = 0; k <= 28; k++) {
+      const a = a0 + (span * k) / 28;
+      const rr = r * (1 + 0.06 * Math.sin(a * 7 + i));
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr;
+      if (k === 0) shape.moveTo(px, py);
+      else shape.lineTo(px, py);
+    }
+    // The free edge curls inward like the lip of a fold.
+    shape.quadraticCurveTo(side * 0.02, -side * 0.02, Math.cos(a0) * r, Math.sin(a0) * r);
+    const g = new THREE.ShapeGeometry(shape, 2);
+    g.rotateY(Math.PI / 2);
+    g.rotateZ(side * 0.14);
+    g.translate(x, 0, 0);
+    parts.push(g);
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+  // A thin inner tube ties the shelves into one membrane.
+  const tube = new THREE.CylinderGeometry(0.3, 0.3, 2.0, 18, 1, true);
+  tube.rotateZ(Math.PI / 2);
+  parts.push(tube.toNonIndexed());
+  const flat = parts.map((g) => (g.index ? g.toNonIndexed() : g));
+  for (const g of flat) {
+    g.deleteAttribute('uv');
+  }
+  const merged = mergeGeometries(flat, false);
+  merged.computeVertexNormals();
+  return merged;
 }
 
 export function buildLivingCell({ reducedMotion = false } = {}) {
@@ -213,10 +235,10 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
   own.push(envelope.geometry);
   envelope.renderOrder = 3;
   nucleus.add(envelope);
-  const poreGeo = new THREE.TorusGeometry(0.17, 0.06, 6, 12);
+  const poreGeo = new THREE.TorusGeometry(0.12, 0.034, 5, 14);
   own.push(poreGeo);
   const poreDirs = fibonacciSphere(170);
-  const pores = new THREE.InstancedMesh(poreGeo, M(0xc8d0ff, { roughness: 0.4, transparent: true, opacity: 0.9 }), poreDirs.length);
+  const pores = new THREE.InstancedMesh(poreGeo, M(0x9aa6f4, { roughness: 0.45, transparent: true, opacity: 0.55, depthWrite: false, emissive: 0x5060c0, emissiveIntensity: 0.2 }), poreDirs.length);
   {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -232,16 +254,23 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
   nucleolus.position.set(0.9, 0.7, 0.8);
   nucleus.add(nucleolus);
   // Chromatin: DNA wound on proteins, in loose clouds through the nucleus.
-  const chromGeo = new THREE.IcosahedronGeometry(0.32, 1);
+  // Chromatin as beaded fibres (DNA wound on histones) wandering through the nucleus.
+  const chromGeo = new THREE.IcosahedronGeometry(0.19, 1);
   own.push(chromGeo);
   const chromPts = [];
-  for (let i = 0; i < 260; i++) {
-    const p = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
-    if (p.length() > 1) {
-      i--;
-      continue;
+  const lim = NUC_R * 0.86;
+  for (let f = 0; f < 34; f++) {
+    const at = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1).normalize().multiplyScalar(lim * Math.cbrt(rand()));
+    const dir = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1).normalize();
+    for (let b = 0; b < 13; b++) {
+      chromPts.push(at.clone());
+      dir.add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(0.9)).normalize();
+      at.addScaledVector(dir, 0.3);
+      if (at.length() > lim) {
+        dir.reflect(at.clone().normalize());
+        at.setLength(lim);
+      }
     }
-    chromPts.push(p.multiplyScalar(NUC_R * 0.88));
   }
   const chromMat = M(0x9b6be0, { roughness: 0.5, emissive: 0x7040c0, emissiveIntensity: 0.25 });
   const chromatin = pick(new THREE.InstancedMesh(chromGeo, chromMat, chromPts.length), 'chromatin', 'Chromatin (DNA wound on histones)');
@@ -286,15 +315,30 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
   });
 
   // ── Mitochondria ───────────────────────────────────────────────────
-  const cristae = cristaeTexture();
-  const mitoGeo = new THREE.CapsuleGeometry(0.38, 1.7, 6, 14);
+  // A see-through outer membrane over the folded inner one (cristae), which glows with respiration.
+  const mitoGeo = new THREE.CapsuleGeometry(0.38, 1.7, 8, 20);
   mitoGeo.rotateZ(Math.PI / 2);
-  own.push(mitoGeo);
-  const mitoMat = M(0xff7a4a, { roughness: 0.38, map: cristae, emissive: 0xff5a20, emissiveIntensity: 0.6 });
+  const cristaeGeo = cristaeGeometry();
+  own.push(mitoGeo, cristaeGeo);
+  const mitoMat = M(0xffa070, { roughness: 0.18, transparent: true, opacity: 0.34, depthWrite: false, emissive: 0xff6a30, emissiveIntensity: 0.18 });
+  const cristaeMat = M(0xff6a36, { roughness: 0.45, side: THREE.DoubleSide, emissive: 0xff4a10, emissiveIntensity: 0.6 });
   const MITO = 26;
   const mito = pick(new THREE.InstancedMesh(mitoGeo, mitoMat, MITO), 'mitochondrion', 'Mitochondrion (makes ATP)');
   mito.userData.pickPriority = 2;
-  cellGroup.add(mito);
+  mito.renderOrder = 2;
+  const mitoInner = new THREE.InstancedMesh(cristaeGeo, cristaeMat, MITO);
+  mitoInner.raycast = () => {};
+  cellGroup.add(mitoInner, mito);
+  // ATP made by each mitochondrion, shown as sparks drifting out into the cytosol.
+  const SPARK = reducedMotion ? 0 : 140;
+  const sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
+  own.push(sparkGeo);
+  const sparkMat = M(0xfff0a0, { roughness: 0.3, emissive: 0xffc840, emissiveIntensity: 2.2 });
+  const sparks = new THREE.InstancedMesh(sparkGeo, sparkMat, Math.max(1, SPARK));
+  sparks.raycast = () => {};
+  sparks.visible = SPARK > 0;
+  cellGroup.add(sparks);
+  const sparkState = Array.from({ length: SPARK }, (_, i) => ({ src: i % MITO, life: (i * 0.618) % 1, dir: new THREE.Vector3(...fibonacciSphere(SPARK)[i]) }));
   const mitos = Array.from({ length: MITO }, () => {
     const home = cytoplasmPoint(rand, 0.4, 0.85);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 6, rand() * 6, rand() * 6));
@@ -447,6 +491,7 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
     g.add(pick(n, 'nucleus', 'Its nucleus'));
     for (let i = 0; i < 10; i++) {
       const mm = new THREE.Mesh(mitoGeo, mitoMat);
+      mm.add(Object.assign(new THREE.Mesh(cristaeGeo, cristaeMat), { raycast: () => {} }));
       mm.position.copy(cytoplasmPoint(rand, 0.45, 0.82));
       mm.quaternion.setFromEuler(new THREE.Euler(rand() * 6, rand() * 6, rand() * 6));
       g.add(pick(mm, 'mitochondrion', 'Mitochondrion'));
@@ -615,6 +660,7 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
   const m4 = new THREE.Matrix4();
   const q4 = new THREE.Quaternion();
   const s4 = new THREE.Vector3();
+  const qId = new THREE.Quaternion();
   let uvFlashT = 0;
   let lastDivisions = cell.divisions;
   let lastWater = cell.water;
@@ -714,7 +760,8 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
     microtubules.visible = !ms || ms.condense < 0.4;
     mtMat.opacity = 0.38 * (1 - dying);
     // Mitochondria glow with respiration and swell when energy fails.
-    mitoMat.emissiveIntensity = 0.15 + 1.4 * r.mitochondria * (1 - dying);
+    cristaeMat.emissiveIntensity = 0.15 + 1.6 * r.mitochondria * (1 - dying);
+    mitoMat.emissiveIntensity = 0.08 + 0.3 * r.mitochondria * (1 - dying);
     const swell = 1 + 0.35 * Math.max(0, 0.5 - cell.atp) * (cell.fate === 'alive' ? 1 : 0) + (cell.fate === 'necrosis' ? 0.5 * dying : 0);
     mitos.forEach((m, i) => {
       if (!grabbed || grabbed.index !== i) {
@@ -729,8 +776,28 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
       const k = (1 - apop * 0.4) * swell;
       s4.set(k, k * (1 + 0.15 * swell - 0.15), k);
       mito.setMatrixAt(i, m4.compose(m.at, m.q, s4));
+      mitoInner.setMatrixAt(i, m4);
     });
     mito.instanceMatrix.needsUpdate = true;
+    mitoInner.instanceMatrix.needsUpdate = true;
+    // Sparks leave faster and brighter the harder the mitochondria work; none when they stop.
+    if (SPARK) {
+      const work = r.mitochondria * (1 - dying);
+      sparkMat.emissiveIntensity = 0.6 + 2.4 * work;
+      sparkState.forEach((p, i) => {
+        p.life += dt * (0.25 + 0.9 * work);
+        if (p.life >= 1) {
+          p.life -= 1;
+          p.src = (p.src + 7) % MITO;
+        }
+        const from = mitos[p.src].at;
+        const size = work < 0.02 ? 0 : Math.sin(Math.PI * p.life) * (0.6 + 0.6 * work);
+        tmp.copy(p.dir).multiplyScalar(0.4 + p.life * 1.6).add(from);
+        s4.setScalar(size);
+        sparks.setMatrixAt(i, m4.compose(tmp, qId, s4));
+      });
+      sparks.instanceMatrix.needsUpdate = true;
+    }
     // Lysosomes swell and glow while the cell eats its own parts (autophagy).
     lysoMat.emissiveIntensity = 0.2 + 1.2 * Math.min(1, r.storeBurn * 40);
     lysos.forEach((l, i) => {
@@ -912,7 +979,6 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
       draw(live);
     },
     dispose() {
-      cristae?.dispose();
       for (const o of own) o.dispose();
       disposeTree(root);
       M.dispose();
