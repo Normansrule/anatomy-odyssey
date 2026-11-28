@@ -523,6 +523,32 @@ export const QUIZZES = {
       explain: 'This is reciprocal inhibition: a branch of the sensory fiber switches on an inhibitory neuron, so the opposing muscle does not fight the kick.',
     },
   ],
+  'living-cell': [
+    {
+      q: 'Which part of a human cell keeps water from bursting it, as a wall does in a plant cell?',
+      choices: ['Its cell wall', 'Nothing stiff: it relies on keeping its fluids at the right saltiness', 'The nucleus', 'The Golgi apparatus'],
+      answer: 1,
+      explain: 'Human cells have no wall. Their membrane can only stretch so far, so the body keeps its fluids at about 290 mOsm/L, and the cell pumps sodium out to stop water following it in.',
+    },
+    {
+      q: 'Where does a cell make most of its ATP?',
+      choices: ['In the nucleus', 'In its mitochondria, using oxygen', 'In the cell membrane', 'In lysosomes'],
+      answer: 1,
+      explain: 'Glycolysis in the cytosol makes 2 ATP from each glucose; the mitochondria, burning the pieces with oxygen, make about 28 more.',
+    },
+    {
+      q: 'What does the sodium-potassium pump spend to do its work?',
+      choices: ['Glucose directly', 'ATP', 'Calcium', 'Nothing: it runs downhill'],
+      answer: 1,
+      explain: 'Each cycle spends one ATP to push three sodium ions out and bring two potassium ions in. It uses up to a third of a resting cell’s energy, and when it stops the cell swells.',
+    },
+    {
+      q: 'What must happen before a cell divides in two?',
+      choices: ['It copies all of its DNA', 'It loses its mitochondria', 'Its membrane hardens into a wall', 'It stops making proteins for good'],
+      answer: 0,
+      explain: 'In S phase the cell copies all 6 billion letters of its DNA, so each daughter gets a full genome. Checkpoints stop it if the DNA is broken.',
+    },
+  ],
   'gene-to-protein': [
     {
       q: 'Where in a human cell is a gene copied into messenger RNA?',

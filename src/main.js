@@ -22,6 +22,8 @@ import { renderCard, renderPlanned } from './ui/panel.js';
 import { renderAbout } from './ui/about.js';
 import { buildIndex, search, normalizeQuery } from './ui/search.js';
 import { createSceneControls } from './ui/sceneControls.js';
+import { createCellLab } from './ui/cellLab.js';
+import { openKeys } from './ui/keys.js';
 import { createTour } from './ui/tour.js';
 import { ZOOM, zoomAnchors, nearestToRay, zoomIntent } from './ui/zoomGuide.js';
 import { Raycaster, Vector2, Vector3 } from 'three/webgpu';
@@ -119,7 +121,11 @@ async function main() {
     return o;
   };
   applySurfaces();
-  const resize = () => applySize(renderer, engine.camera, canvas, settings.quality, settings.benchmark?.tier);
+  const resize = () => {
+    applySize(renderer, engine.camera, canvas, settings.quality, settings.benchmark?.tier);
+    // Bloom costs a few full-screen passes: on with the high setting, off with low, and on auto unless the device measured slow.
+    engine.glowAllowed = settings.quality === 'high' || (settings.quality === 'auto' && settings.benchmark?.tier !== 'low');
+  };
   // First launch (or after "Measure again"): time a few seconds of frames to tune "Balanced".
   let bench = settings.benchmark ? null : new FrameBenchmark();
   resize();
@@ -467,6 +473,9 @@ async function main() {
   // ── The living key ────────────────────────────────────────────────
   // Numbers on the model match the card's key; pointing at either lights both.
   const key = createKey({ app, marksEl: $('marks'), leaderEl: $('leader'), lineEl: $('leader-line'), calloutsEl: $('callouts'), engine, frame: plateFrame });
+  // ── The cell lab: the game the living-cell scene plays ────────────
+  const cellLab = createCellLab({ app, sound, announce });
+
   /** The open part of the plate, in pixels from the sheet's corner: where chart labels may go. */
   function plateFrame() {
     const box = app.getBoundingClientRect();
@@ -474,13 +483,16 @@ async function main() {
     const intro = $('intro');
     const left = Math.max(rect('.gauge').right, intro.hidden ? 0 : intro.getBoundingClientRect().right) - box.left + 20;
     const open = !panel.hidden;
-    const right = (open ? panel.getBoundingClientRect().left : box.right) - box.left - 20;
+    const labEl = cellLab.root;
+    const right = (open ? panel.getBoundingClientRect().left : !labEl.hidden && labEl.offsetWidth ? labEl.getBoundingClientRect().left : box.right) - box.left - 20;
     // The heading sits in the plate's top left corner: parts beside or below it are labeled, and the
     // left column of labels starts under the heading and its key figure.
     const head = rect('.scalebar');
     const top = rect('.topbar').bottom - box.top + 12 + 16;
     const headBottom = Math.max(top, (head ? head.bottom : 0) - box.top + 12);
     let bottom = rect('.track').top - box.top;
+    const strip = cellLab.strip;
+    if (!strip.hidden && strip.offsetHeight) bottom = Math.min(bottom, strip.getBoundingClientRect().top - box.top);
     const chips = $('systems');
     if (!chips.hidden && chips.childElementCount) bottom = Math.min(bottom, chips.getBoundingClientRect().top - box.top);
     const fact = $('plate-fact');
@@ -529,7 +541,9 @@ async function main() {
     const mine = [...ids.filter((id) => own(id) && inView(id)), ...ids.filter((id) => own(id) && !inView(id))];
     // A part seen only from the other side, or buried under others, stays in the key but gets no label on the chart.
     // Taken apart, each system's caption names it and the parts are named when pointed at, so lines don't cross the row.
-    const behind = engine.current?.built.apart ? ids : ids.filter((id) => !inView(id));
+    const chartParts = engine.current?.built.chartParts;
+    const behind = engine.current?.built.apart ? ids : chartParts ? ids.filter((id) => !chartParts.includes(id)) : ids.filter((id) => !inView(id));
+    if (chartParts) mine.push(...chartParts.filter((id) => ids.includes(id) && !mine.includes(id)));
     // A dive's chart labels its own parts and only a few others; the whole body labels as many as fit.
     key.setParts([...mine, ...ids.filter((id) => !own(id))], { lead: mine.filter((id) => !behind.includes(id)).length, offChart: behind });
     return true;
@@ -586,6 +600,8 @@ async function main() {
     // While the scale slider drives, the key stays put (it refreshes on arrival), so the view doesn't shift sideways mid-drag.
     if (slider.target === null) closePanel();
     sceneControls.hide();
+    cellLab.detach();
+    app.classList.remove('is-darkfield');
     hideIntro();
     refreshTrack();
   }
@@ -602,11 +618,20 @@ async function main() {
     progress.markVisited(`${state.dive.id}:${s.id}`);
     refreshTrack();
     sceneControls.attach(engine.current?.built.controls);
+    attachLab();
     syncKey();
     setPlateHead(s);
     announce(`${TIERS[s.tier]} tier: ${s.title}${s.sideTrip ? ', side trip' : ''}. The view is about ${formatLength(s.frameMeters).text} tall.`);
     if (thenOpen) openCard(thenOpen, { focus: !tour.active });
-    else if (wide.matches && !tour.active) openCard(s.card, { focus: false });
+    else if (wide.matches && !tour.active && !cellLab.active) openCard(s.card, { focus: false });
+  }
+
+  /** A scene that plays as a lab (the living cell) gets the lab's panel, and a dark microscope field. */
+  function attachLab() {
+    const built = engine.current?.built;
+    app.classList.toggle('is-darkfield', Boolean(built?.darkField));
+    if (built?.lab) cellLab.attach(built);
+    else cellLab.detach();
   }
 
   /** The plate's heading, as a chart prints it: plate number and tier, the subject, the dive. */
@@ -723,7 +748,7 @@ async function main() {
         },
       },
       el('span', { class: 'menu__swatch', 'aria-hidden': 'true' }),
-      el('span', { class: 'menu__title', text: d.title }),
+      el('span', { class: 'menu__title' }, d.title, d.badge ? el('span', { class: 'menu__badge', text: d.badge }) : null),
       el('span', { class: 'menu__summary', text: d.summary }),
       el('span', { class: 'menu__meta' }, el('span', { text: scaleRange(d) }), pips),
       );
@@ -943,7 +968,7 @@ async function main() {
     });
     about.showModal();
   });
-  for (const d of [about, $('glossary'), $('quiz'), $('atlas')]) {
+  for (const d of [about, $('glossary'), $('quiz'), $('atlas'), $('keys')]) {
     d.addEventListener('click', (e) => {
       if (e.target === d) d.close();
     });
@@ -963,6 +988,10 @@ async function main() {
     goTo(1);
   });
   $('intro-tour').addEventListener('click', () => startTour());
+  $('intro-game').addEventListener('click', () => {
+    hideIntro();
+    switchDive('living-cell');
+  });
   // "Or start somewhere else": one button per dive, in its color.
   const introDives = $('intro-dives');
   for (const d of DIVES.filter((x) => x.kind === 'dive' && x.id !== 'skeletal')) {
@@ -1107,7 +1136,31 @@ async function main() {
     const r = canvas.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 };
   };
-  canvas.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY }));
+  // A lab tool (poke, grab) takes a press on the cell before the camera sees it: this listener
+  // runs in the capture phase on the sheet, ahead of the orbit controls' own on the canvas.
+  let toolHeld = null;
+  app.addEventListener('pointerdown', (e) => {
+    const tools = cellLab.active ? cellLab.interact : null;
+    if (e.target !== canvas || !tools || tools.tool === 'look' || e.button !== 0) return;
+    if (!tools.down(engine.rayAt(ndcOf(e)))) return;
+    toolHeld = e.pointerId;
+    engine.controls.enabled = false;
+    canvas.setPointerCapture?.(e.pointerId);
+    down = null; // so the press opens no card
+    e.preventDefault();
+  }, { capture: true });
+  canvas.addEventListener('pointermove', (e) => {
+    if (toolHeld === e.pointerId) cellLab.interact?.move(engine.rayAt(ndcOf(e)));
+  });
+  for (const type of ['pointerup', 'pointercancel']) {
+    canvas.addEventListener(type, (e) => {
+      if (toolHeld !== e.pointerId) return;
+      toolHeld = null;
+      cellLab.interact?.up();
+      engine.controls.enabled = true;
+    });
+  }
+  canvas.addEventListener('pointerdown', (e) => (down = toolHeld === null ? { x: e.clientX, y: e.clientY } : null));
   canvas.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
     down = null;
@@ -1171,7 +1224,14 @@ async function main() {
       return;
     }
     if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
-    if (e.key === '/') {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && cellLab.key(e)) {
+      e.preventDefault(); // the lab's own keys: 1–3 pick a tool, P pokes
+      return;
+    }
+    if (e.key === '?') {
+      openKeys($('keys'), $('keys-body'));
+      e.preventDefault();
+    } else if (e.key === '/') {
       input.focus();
       e.preventDefault();
     } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
@@ -1239,9 +1299,10 @@ async function main() {
   refreshTrack();
   setPlateHead(first);
   sceneControls.attach(engine.current?.built.controls);
+  attachLab();
   if (startIndex > 0 || startDive) {
     hideIntro();
-    if (wide.matches) openCard(first.card, { focus: false });
+    if (wide.matches && !cellLab.active) openCard(first.card, { focus: false });
   }
 
   let last = performance.now();
@@ -1272,6 +1333,7 @@ async function main() {
     placeLayerCaptions();
     updateZoomGuide();
     sceneControls.sync();
+    cellLab.update(dt);
     const meters = engine.viewMeters();
     if (Math.abs(meters - lastMeters) / meters > 0.002) {
       lastMeters = meters;
@@ -1299,7 +1361,9 @@ function viewShift() {
   const introEl = document.getElementById('intro');
   if (!introEl.hidden && wide.matches) gaugeRight = Math.max(gaugeRight, introEl.getBoundingClientRect().right);
   const panelEl = document.getElementById('panel');
-  const sidePanel = !panelEl.hidden && wide.matches ? window.innerWidth - panelEl.getBoundingClientRect().left : 0;
+  const labEl = document.getElementById('lab');
+  const side = !panelEl.hidden ? panelEl : labEl && !labEl.hidden ? labEl : null;
+  const sidePanel = side && wide.matches ? window.innerWidth - side.getBoundingClientRect().left : 0;
   return (sidePanel - gaugeRight * 0.8) / 2;
 }
 
@@ -1316,7 +1380,9 @@ function viewInsets() {
   let bottomEdge = box.bottom;
   // On phones the card is a sheet over the lower screen, so the view frames above it.
   const sheet = wide.matches ? null : document.getElementById('panel');
-  for (const node of [document.querySelector('.track'), document.getElementById('systems'), sheet]) {
+  // The lab's vital signs strip runs along the bottom of the plate; on phones its panel is a sheet too.
+  const labSheet = wide.matches ? null : document.getElementById('lab');
+  for (const node of [document.querySelector('.track'), document.getElementById('systems'), sheet, wide.matches ? document.getElementById('lab-vitals') : null, labSheet]) {
     if (visible(node) && node.childElementCount > 0) bottomEdge = Math.min(bottomEdge, node.getBoundingClientRect().top - 6);
   }
   return { top, bottom: box.bottom - bottomEdge };

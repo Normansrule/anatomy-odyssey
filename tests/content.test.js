@@ -50,11 +50,11 @@ describe('dives', () => {
 describe('shared library reuse', () => {
   const usedBy = computeUsedBy();
   it('DNA and the nucleus are reached by the skeletal, muscular, nervous and immune dives', () => {
-    for (const id of ['dna', 'nucleus']) {
-      expect(usedBy.get(id).map((u) => u.diveId).sort()).toEqual(['immune', 'muscular', 'nervous', 'skeletal']);
-      const how = Object.fromEntries(usedBy.get(id).map((u) => [u.diveId, u.via]));
-      expect(how).toEqual({ skeletal: 'main', muscular: 'side-trip', immune: 'side-trip', nervous: 'side-trip' });
-    }
+    expect(usedBy.get('dna').map((u) => u.diveId).sort()).toEqual(['immune', 'muscular', 'nervous', 'skeletal']);
+    expect(Object.fromEntries(usedBy.get('dna').map((u) => [u.diveId, u.via]))).toEqual({ skeletal: 'main', muscular: 'side-trip', immune: 'side-trip', nervous: 'side-trip' });
+    // The nucleus is also where the living-cell lab leads.
+    expect(usedBy.get('nucleus').map((u) => u.diveId).sort()).toEqual(['immune', 'living-cell', 'muscular', 'nervous', 'skeletal']);
+    expect(Object.fromEntries(usedBy.get('nucleus').map((u) => [u.diveId, u.via]))).toEqual({ skeletal: 'main', muscular: 'side-trip', immune: 'side-trip', nervous: 'side-trip', 'living-cell': 'main' });
   });
   it('hemoglobin is on the main path of both the circulatory and respiratory dives', () => {
     const users = usedBy.get('hemoglobin');

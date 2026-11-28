@@ -7,7 +7,7 @@
 [![CI](https://github.com/Normansrule/anatomy-odyssey/actions/workflows/ci.yml/badge.svg)](https://github.com/Normansrule/anatomy-odyssey/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/code-MIT-1b2120)](LICENSE)
 ![Version](https://img.shields.io/badge/version-0.22.0-a3242f)
-![Tests](https://img.shields.io/badge/tests-591%20passing-276a40)
+![Tests](https://img.shields.io/badge/tests-618%20passing-276a40)
 
 [**Open the web app**](https://normansrule.github.io/anatomy-odyssey/) ·
 [Download the desktop app](https://github.com/Normansrule/anatomy-odyssey/releases/latest) ·
@@ -34,7 +34,8 @@ Anatomy Odyssey is a three-dimensional (3D) model of the human body, drawn like 
 
 ## Key features
 
-- **Fifteen dives and six modules.** Skeletal, circulatory, muscular, immune, nervous, respiratory, digestive, urinary, endocrine, skin, eye, ear, pancreas, liver and smell, plus modules on inflammation, gene to protein, body chemistry, immune memory, T cells and the knee-jerk reflex. Every one ends at a molecule.
+- **Fifteen dives and seven modules.** Skeletal, circulatory, muscular, immune, nervous, respiratory, digestive, urinary, endocrine, skin, eye, ear, pancreas, liver and smell, plus modules on a living cell, inflammation, gene to protein, body chemistry, immune memory, T cells and the knee-jerk reflex. Every one ends at a molecule.
+- **A living cell you can play.** The Living cell lab runs a whole human cell as a simulation: feed it, starve it of oxygen, flood it with water, poke it, set it dividing or burn its DNA with UV, and watch its mitochondria, membrane, vesicles and chromosomes answer. Six missions ask you to predict what it will do before you act, then score the experiment in stars, and a forecast chart shows where the cell is heading before you change anything.
 - **A body measured from a real one.** Meshes from BodyParts3D, an open anatomy atlas: every muscle and organ in its true place. The heart beats, blood flows through the vessels, and the organ close-ups are the real organs cut open.
 - **A skeleton you'd find in a lecture hall.** 258 bones and teeth from Z-Anatomy, a finer, cleaned-up rebuild of that atlas, fitted back onto the body to within about a millimeter and shaded with the soft shadow each bone casts on itself: every foramen of the skull, every facet of the spine.
 - **Read a heart scan.** A new step turns an ultrasound probe through the four standard echo views, the way trainee doctors learn them with teaching tools like Toronto's Virtual TEE: a fan of sound cuts the real heart, the heart turns to show you the slice, and a scanner screen beside it draws that slice as an echo machine would, grainy and beating, with an ECG running underneath.
@@ -90,6 +91,13 @@ Anatomy Odyssey is a three-dimensional (3D) model of the human body, drawn like 
 <tr>
 <td align="center" width="50%"><img src="docs/media/echo-trainer.webp" alt="The scanner screen in the four-chamber view with the Fluid finding: a black band separates the grey speckled heart muscle from a bright line of the sac round it, calipers cross the left ventricle, and the screen reads LV 3.4 cm, LV wall 0.9 cm, EF 60% and Pericardial effusion" width="420" /><br /><sub><b>A heart scan trainer.</b> Draw a finding on the echo, measure it with calipers, or name a mystery scan.</sub></td>
 <td align="center" width="50%"><img src="docs/media/xray.webp" alt="The whole body as an X-ray: white bones brightest along their edges, a grey outline of soft tissue and dark lung fields between the ribs, on a black film with an R marker" width="260" /><br /><sub><b>The body as an X-ray.</b> Bone white, lungs dark, on a film.</sub></td>
+</tr>
+<tr>
+<td align="center" colspan="2"><img src="docs/media/cell-lab.webp" alt="The Living cell lab: a human cell on a dark microscope field, its purple nucleus, glowing orange mitochondria, pink endoplasmic reticulum and Golgi inside a translucent membrane with a bright calcium flash crossing its top edge, glucose, oxygen and salt in the bath outside, a strip of vital signs along the bottom, and the lab panel on the right with the Touch mission, its goal and progress bar, and the forecast chart" width="860" /><br /><sub><b>A living cell you can play.</b> Predict what the cell will do, then run the experiment; the chart shows where it is heading.</sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="docs/media/cell-mitosis.webp" alt="The cell in late mitosis: glowing cyan chromosomes pulled to two poles along the spindle and the membrane pinching in at the middle into two daughter cells" width="420" /><br /><sub><b>Make two cells.</b> Chromosomes line up, are pulled apart and the cell pinches in two.</sub></td>
+<td align="center" width="50%"><img src="docs/media/cell-predict.webp" alt="The lab panel asking: Cut the oxygen. Oxygen stops. What happens to the cell’s ATP? with four lettered choices and the forecast chart below" width="300" /><br /><sub><b>Prediction first.</b> Each mission asks what will happen before you try it.</sub></td>
 </tr>
 <tr>
 <td align="center" colspan="2"><img src="docs/media/by-the-numbers.webp" alt="The heart plate: under the HEART heading the plate prints 100,000 beats a day in big condensed type, and the card on the right opens on three figures, 100,000 beats a day, 5 L of blood pumped a minute at rest and 300 g, above the numbered key" width="860" /><br /><sub><b>By the numbers.</b> Each plate prints its headline figure, and each card opens on three.</sub></td>
@@ -388,7 +396,8 @@ All of these are also on the [guide website](https://normansrule.github.io/anato
 
 ## Roadmap
 
-- [x] Fifteen dives, six modules and a complete shared library; every dive and every module ends at a molecule
+- [x] Fifteen dives, seven modules and a complete shared library; every dive and every module ends at a molecule
+- [x] A living cell lab: a simulated human cell with six prediction-first missions
 - [x] Desktop app, device check, accessibility audit
 - [x] Realistic tissue surfaces with natural and stain looks
 - [x] A body measured from a real one, and real organs for the heart, brain, lungs, liver, pancreas, kidney, femur and the digestive and urinary tracts

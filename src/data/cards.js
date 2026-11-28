@@ -24,6 +24,7 @@ import { LIVER_CARDS } from './cards-liver.js';
 import { SMELL_CARDS } from './cards-smell.js';
 import { MUSCLE_GROUP_CARDS } from './cards-muscle-groups.js';
 import { NERVE_CARDS } from './cards-nerves.js';
+import { CELL_CARDS } from './cards-cell.js';
 
 const humanDiploidBp = 6.4e9;
 const dnaPerCell = formatLength(dnaLength(humanDiploidBp)).text; // ≈ 2.2 m
@@ -585,6 +586,7 @@ export const CARDS = [
   ...PANCREAS_CARDS,
   ...LIVER_CARDS,
   ...SMELL_CARDS,
+  ...CELL_CARDS,
 ];
 
 // Short cards for planned library entries, so search and cross-links can explain them.

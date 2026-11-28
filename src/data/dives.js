@@ -118,6 +118,20 @@ export const DIVES = [
     ],
   },
   {
+    id: 'living-cell',
+    swatch: '#5fd3c6', // menu and intro color
+    kind: 'module',
+    title: 'Living cell lab',
+    badge: 'Game', // shown beside the title in the menu
+    status: 'built',
+    summary: 'A whole human cell, running live. Predict what it will do, then feed it, starve it, poke it, flood it with water and make it divide.',
+    steps: [
+      { id: 'living-cell', tier: 5, scene: 'living-cell', title: 'A living cell', card: 'living-cell', frameMeters: 2.9e-5, focusCard: 'nucleus', narration: 'A human cell, alive and running. Its mitochondria glow as they make ATP, vesicles carry proteins out, and the membrane answers your touch. Take on the missions: predict what the cell will do, then make it happen.' },
+      libStep('nucleus', { narration: 'Inside the cell sits its nucleus: the DNA that the cell copied before it divided. This scene is shared with every dive that reaches a nucleus.' }),
+      libStep('atp', { narration: 'And the currency the whole cell runs on: ATP. Every pump, every vesicle, every copy of DNA spends it. Its last phosphate is where the energy sits.' }),
+    ],
+  },
+  {
     id: 'inflammation',
     swatch: '#f2a65a', // menu and intro color
     kind: 'module',

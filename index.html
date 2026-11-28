@@ -108,6 +108,14 @@
           <button class="primary-button" id="intro-start">Start the skeletal dive</button>
           <button class="text-button" id="intro-tour">Watch a guided tour</button>
         </div>
+        <button class="intro__game" id="intro-game" type="button">
+          <span class="intro__game-cell" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+          <span class="intro__game-text">
+            <span class="intro__game-kicker">New · a game</span>
+            <span class="intro__game-title">Keep a living cell alive</span>
+            <span class="intro__game-sub">Six experiments on a human cell. Predict what it will do, then make it happen.</span>
+          </span>
+        </button>
         <p class="intro__or" id="intro-or">Or start with another part of you:</p>
         <div class="intro__dives" id="intro-dives" role="group" aria-labelledby="intro-or"></div>
         <button class="text-button intro__explore" id="intro-explore">Look around the whole body first</button>
@@ -129,6 +137,10 @@
 
     <dialog id="atlas" class="about atlas" aria-labelledby="atlas-title">
       <div class="about__inner" id="atlas-body"></div>
+    </dialog>
+
+    <dialog id="keys" class="about keys-dialog" aria-labelledby="keys-title">
+      <div class="about__inner" id="keys-body"></div>
     </dialog>
 
     <dialog id="glossary" class="about" aria-labelledby="glossary-title">

@@ -143,6 +143,11 @@ export const STATS = {
     { value: '2–4', unit: 'MHz', label: 'sound used to see an adult heart through the chest' },
     { value: '4', unit: 'views', label: 'every trainee learns first' },
   ],
+  'living-cell': [
+    { value: '37', unit: 'trillion', label: 'cells in an adult (Bianconi et al., 2013)' },
+    { value: '28', unit: 'ATP', label: 'from each glucose in the mitochondria, on top of 2 from glycolysis' },
+    { value: '70', unit: 'mV', label: 'held across the membrane at rest, negative inside' },
+  ],
   'x-ray': [
     { value: '1895', unit: 'year', label: 'Wilhelm Röntgen made the first X-ray picture, of his wife’s hand' },
     { value: '0.02', unit: 'mSv', label: 'for a chest film, about two to three days of natural background radiation' },

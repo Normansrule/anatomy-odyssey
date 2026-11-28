@@ -67,6 +67,7 @@ import { buildUrinaryTract } from './urinaryTract.js';
 import { buildNephron } from './nephron.js';
 import { buildFiltrationBarrier } from './filtrationBarrier.js';
 import { buildMastCell } from './mastCell.js';
+import { buildLivingCell } from './livingCell.js';
 import { buildNucleus } from '../library/nucleus.js';
 import { buildDna } from '../library/dna.js';
 import { buildHemoglobin } from '../library/hemoglobin.js';
@@ -159,6 +160,7 @@ export const SCENES = {
   'olfactory-epithelium': buildOlfactoryEpithelium,
   'olfactory-cilium': buildOlfactoryCilium,
   'mast-cell': buildMastCell,
+  'living-cell': buildLivingCell,
   nucleus: buildNucleus,
   dna: buildDna,
   hemoglobin: buildHemoglobin,

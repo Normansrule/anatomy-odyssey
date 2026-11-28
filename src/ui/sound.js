@@ -100,6 +100,28 @@ export function createSound({ enabled = false, volume = 1 } = {}) {
       src.start(t0);
       src.stop(t0 + 0.85);
     },
+    /** A right answer: two notes, rising. */
+    right() {
+      tone(660, { type: 'triangle', peak: 0.045, decay: 0.12 });
+      tone(990, { type: 'triangle', at: 0.09, peak: 0.045, decay: 0.2 });
+    },
+    /** A wrong answer: one low, soft note, falling. */
+    wrong() {
+      tone(330, { type: 'sine', peak: 0.05, decay: 0.3, glide: 240 });
+    },
+    /** A small event in the cell (a poke, a flash): a short blip at `freq`. */
+    blip(freq = 880) {
+      tone(freq, { type: 'sine', peak: 0.035, decay: 0.07, glide: freq * 1.25 });
+    },
+    /** A mission won: a rising arpeggio, one note per star. */
+    chime(stars = 3) {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.slice(0, stars + 1).forEach((f, i) => tone(f, { type: 'triangle', at: i * 0.11, peak: 0.05, decay: 0.45 }));
+    },
+    /** The cell died: a slow falling tone. */
+    alarm() {
+      tone(440, { type: 'sawtooth', peak: 0.02, attack: 0.02, decay: 0.9, glide: 110 });
+    },
     /** A new plate: its tier's note with a soft fifth above, rising if you climbed, falling if you dove. */
     step(tier, forward = true) {
       const f = scaleTone(tier);

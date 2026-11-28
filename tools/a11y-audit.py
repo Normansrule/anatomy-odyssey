@@ -53,6 +53,10 @@ STATES = [
     ("liver: lobule", "?dive=liver&step=lobule", None, DESKTOP),
     ("smell: epithelium", "?dive=smell&step=olfactory-epithelium", None, DESKTOP),
     ("reflex: nerve meets muscle", "?dive=reflex&step=neuromuscular-junction", None, DESKTOP),
+    ("cell lab: mission brief", "?dive=living-cell", None, DESKTOP),
+    ("cell lab: prediction", "?dive=living-cell", ".lab .primary-button", DESKTOP),
+    ("phone: cell lab", "?dive=living-cell", None, PHONE),
+    ("Keyboard dialog", "?dive=skeletal&step=femur", "key:?", DESKTOP),
     ("About dialog", "?dive=skeletal&step=femur", "#about-button", DESKTOP),
     ("Map dialog", "?dive=skeletal&step=femur", "#atlas-button", DESKTOP),
     ("Glossary dialog", "?dive=skeletal&step=femur", "#glossary-button", DESKTOP),
@@ -75,6 +79,7 @@ DARK = [
     ("dark: heart scan", "?dive=circulatory&step=heart-scan", None, DESKTOP),
     ("dark: About dialog", "?dive=skeletal&step=femur", "#about-button", DESKTOP),
     ("dark: phone femur", "?dive=skeletal&step=femur", None, PHONE),
+    ("dark: cell lab", "?dive=living-cell", None, DESKTOP),
 ]
 # The guide website, in both modes and at phone width.
 GUIDE = [
@@ -94,6 +99,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://localhost:4173/")
     ap.add_argument("--json", default="", help="also write the full results to this file")
+    ap.add_argument("--only", default="", help="run only the views whose name contains this text")
     ap.add_argument("--browser", default=None, help="path to a Chromium executable, if Playwright's own is not installed")
     args = ap.parse_args()
     axe_src = AXE.read_text()
@@ -108,6 +114,8 @@ def main():
             scheme, _, action = mode.partition(":")
             runs.append((n, path, action or None, v, scheme, False))
         for name, query, action, (w, h), scheme, is_app in runs:
+            if args.only and args.only not in name:
+                continue
             # bypass_csp lets the audit inject axe; the app itself keeps its strict CSP.
             page = browser.new_page(viewport={"width": w, "height": h}, bypass_csp=True, color_scheme=scheme)
             if is_app:
@@ -135,6 +143,8 @@ def main():
                 page.wait_for_timeout(1200)
             elif action and action.startswith("focus:"):
                 page.focus(action[6:])
+            elif action and action.startswith("key:"):
+                page.keyboard.press(action[4:])
             elif action:
                 page.click(action)
             page.wait_for_timeout(600)

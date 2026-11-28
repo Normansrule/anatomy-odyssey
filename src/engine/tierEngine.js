@@ -6,6 +6,8 @@
 import * as THREE from 'three/webgpu';
 import { createEnvironment } from './environment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { pass, vec4, max, luminance, uniform } from 'three/tsl';
 import { setOpacity } from './fade.js';
 import { followAim, lightDirections } from './studioLight.js';
 import { lerpLog, distanceForFrame, visibleHeightMeters } from '../science/scale.js';
@@ -121,6 +123,7 @@ export class TierEngine {
     this.anchors = new Map(); // 'cardId:facing' → where its number sits, for the numbered key
     this.current = null; // { step, built }
     this.busy = false;
+    this.glowAllowed = true; // off on slow devices (see main.js)
     this.tweens = [];
     this.transitionMeters = null;
     this.systems = null;
@@ -576,6 +579,13 @@ export class TierEngine {
   }
 
   /** Return the clickable structure under a normalized device coordinate, if any. */
+  /** A ray from the camera through a point on the screen (normalized device coordinates), for a scene's own tools. */
+  rayAt(ndc) {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.camera);
+    return ray;
+  }
+
   pickAt(ndc, { any = false } = {}) {
     if (!this.current || this.busy) return null;
     const ray = new THREE.Raycaster();
@@ -702,8 +712,34 @@ export class TierEngine {
     this.aimLights();
   }
 
+  /**
+   * Draw the frame. A scene that asks for `glow` ({ strength, radius, threshold })
+   * is drawn through a bloom pass, so what shines (mitochondria at work, a
+   * calcium flash) spills light around itself as it would through a microscope
+   * lens. The canvas is transparent, so the glow writes its own alpha: where
+   * the light spreads over empty background, it stays visible.
+   */
   render() {
-    this.renderer.render(this.scene, this.camera);
+    const glow = this.glowAllowed && !this.busy ? this.current?.built.glow : null;
+    if (!glow) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    if (!this.glowPipe) {
+      const scenePass = pass(this.scene, this.camera, { samples: 4 });
+      const color = scenePass.getTextureNode('output');
+      const strength = uniform(1);
+      const radius = uniform(0.5);
+      const threshold = uniform(0.6);
+      const b = bloom(color, strength, radius, threshold);
+      const pipe = new THREE.RenderPipeline(this.renderer);
+      pipe.outputNode = vec4(color.rgb.add(b.rgb), max(color.a, luminance(b.rgb).mul(1.6)).min(1));
+      this.glowPipe = { pipe, strength, radius, threshold, color, bloom: b };
+    }
+    this.glowPipe.strength.value = glow.strength ?? 1;
+    this.glowPipe.radius.value = glow.radius ?? 0.5;
+    this.glowPipe.threshold.value = glow.threshold ?? 0.6;
+    this.glowPipe.pipe.render();
   }
 }
 
