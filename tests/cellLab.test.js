@@ -57,6 +57,7 @@ describe('the living-cell scene', () => {
     built.lab.setEnv({ ...NORMAL_ENV });
     for (let i = 0; i < 400 && built.lab.game.stage === 'run'; i++) built.update(0.1, {});
     expect(built.lab.game.stage).toBe('won');
+    expect(built.lab.celebrating).toBeGreaterThan(0.9);
     expect(events).toContain('game');
     expect(built.lab.history.length).toBeGreaterThan(5);
     off();

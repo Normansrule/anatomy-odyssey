@@ -627,12 +627,37 @@ async function main() {
   }
 
   /** A scene that plays as a lab (the living cell) gets the lab's panel, and a dark microscope field. */
+  let labFlown = null;
+  let flyIn = null;
+  const flyAxis = new Vector3(0, 1, 0);
   function attachLab() {
     const built = engine.current?.built;
     app.classList.toggle('is-darkfield', Boolean(built?.darkField));
-    if (built?.lab) cellLab.attach(built);
-    else cellLab.detach();
+    if (built?.lab) {
+      if (built !== labFlown && !reducedMotion()) startFlyIn();
+      labFlown = built;
+      cellLab.attach(built);
+    } else cellLab.detach();
   }
+
+  // Arriving at the lab, the camera swings in from afar to the cell, as a microscope racks into focus.
+  function startFlyIn() {
+    const base = engine.camera.position.clone().sub(engine.controls.target);
+    flyIn = { t: 0, base };
+    stepFlyIn(0);
+  }
+  function stepFlyIn(dt) {
+    if (!flyIn) return;
+    flyIn.t = Math.min(1, flyIn.t + dt / 2.6);
+    const e = 1 - (1 - flyIn.t) ** 3;
+    const off = flyIn.base.clone().multiplyScalar(2.6 - 1.6 * e).applyAxisAngle(flyAxis, -0.9 * (1 - e));
+    engine.camera.position.copy(engine.controls.target).add(off);
+    engine.camera.lookAt(engine.controls.target);
+    if (flyIn.t >= 1) flyIn = null;
+  }
+  // Any touch of the view hands the camera back at once.
+  app.addEventListener('pointerdown', () => { flyIn = null; }, { capture: true });
+  app.addEventListener('wheel', () => { flyIn = null; }, { capture: true, passive: true });
 
   /** The plate's heading, as a chart prints it: plate number and tier, the subject, the dive. */
   function setPlateHead(s) {
@@ -1333,6 +1358,7 @@ async function main() {
     placeLayerCaptions();
     updateZoomGuide();
     sceneControls.sync();
+    stepFlyIn(dt);
     cellLab.update(dt);
     const meters = engine.viewMeters();
     if (Math.abs(meters - lastMeters) / meters > 0.002) {

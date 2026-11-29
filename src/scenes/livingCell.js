@@ -136,6 +136,7 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
   const caGlow = uniform(0);
   const memFade = uniform(1); // the torn membrane of a burst cell fades away
   const uvGlow = uniform(0); // the violet of a UV flash
+  const cheerGlow = uniform(0); // the gold rim of a mission won
   const memMat = new THREE.MeshStandardNodeMaterial({ color: 0xd9a3e0, roughness: 0.32, metalness: 0, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.FrontSide });
   {
     const dir = normalize(positionLocal);
@@ -149,8 +150,8 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
     }
     const facing = abs(dot(normalView, positionViewDirection));
     const edge = pow(float(1).sub(facing), 2.2);
-    memMat.opacityNode = clamp(materialOpacity.add(edge.mul(0.7)).add(flash.mul(0.4)).add(uvGlow.mul(0.3)), 0, 1).mul(memFade);
-    memMat.emissiveNode = vec3(0.05, 1.0, 0.25).mul(flash.mul(1.25).add(caGlow.mul(0.3))).add(vec3(0.55, 0.36, 0.7).mul(edge.mul(0.45))).add(vec3(0.62, 0.3, 1).mul(uvGlow.mul(2.2)));
+    memMat.opacityNode = clamp(materialOpacity.add(edge.mul(0.7)).add(flash.mul(0.4)).add(uvGlow.mul(0.3)).add(cheerGlow.mul(0.35)), 0, 1).mul(memFade);
+    memMat.emissiveNode = vec3(0.05, 1.0, 0.25).mul(flash.mul(1.25).add(caGlow.mul(0.3))).add(vec3(0.55, 0.36, 0.7).mul(edge.mul(0.45))).add(vec3(0.62, 0.3, 1).mul(uvGlow.mul(2.2))).add(vec3(1, 0.78, 0.3).mul(cheerGlow.mul(edge.add(0.25)).mul(2.4)));
   }
   own.push(memMat);
   const membrane = pick(new THREE.Mesh(memGeo, memMat), 'cell-membrane', 'Cell membrane (a lipid bilayer; human cells have no wall)');
@@ -338,6 +339,21 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
   sparks.raycast = () => {};
   sparks.visible = SPARK > 0;
   cellGroup.add(sparks);
+  // Gold and teal flakes for a mission won.
+  const CONF = 180;
+  const confGeo = new THREE.TetrahedronGeometry(0.55, 0);
+  own.push(confGeo);
+  const flakeMesh = (color, n) => {
+    const m = new THREE.InstancedMesh(confGeo, M(color, { roughness: 0.3, emissive: color, emissiveIntensity: 2.2 }), n);
+    m.raycast = () => {};
+    m.visible = false;
+    root.add(m);
+    return m;
+  };
+  const confetti = [flakeMesh(0xffc94a, CONF - 60), flakeMesh(0x5fd3c6, 60)];
+  const confDirs = fibonacciSphere(CONF);
+  const confettiState = confDirs.map((d, i) => ({ mesh: i < CONF - 60 ? 0 : 1, slot: i < CONF - 60 ? i : i - (CONF - 60), dir: new THREE.Vector3(...d), speed: 0.6 + rand() * 0.8, size: 0.6 + rand() * 0.9, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 6, rand() * 6, rand() * 6)) }));
+  let cheer = 0;
   const sparkState = Array.from({ length: SPARK }, (_, i) => ({ src: i % MITO, life: (i * 0.618) % 1, dir: new THREE.Vector3(...fibonacciSphere(SPARK)[i]) }));
   const mitos = Array.from({ length: MITO }, () => {
     const home = cytoplasmPoint(rand, 0.4, 0.85);
@@ -564,6 +580,10 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
 
   // ── The lab's handle on the cell ───────────────────────────────────
   const api = {
+    /** How much of a win's celebration is still playing, 1 when it starts, 0 when done. */
+    get celebrating() {
+      return cheer;
+    },
     get cell() {
       return cell;
     },
@@ -780,6 +800,22 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
     });
     mito.instanceMatrix.needsUpdate = true;
     mitoInner.instanceMatrix.needsUpdate = true;
+    // A mission won: a ring of light breaks from the cell and its rim glows gold, then fades.
+    cheer = Math.max(0, cheer - dt / 2.6);
+    cheerGlow.value = reducedMotion ? Math.min(cheer, 0.5) : Math.sin(Math.PI * Math.min(1, cheer * 1.4)) * cheer;
+    const showConfetti = cheer > 0 && !reducedMotion;
+    for (const m of confetti) m.visible = showConfetti;
+    if (showConfetti) {
+      const age = 1 - cheer;
+      const out = 1 - (1 - age) ** 3;
+      confettiState.forEach((p, i) => {
+        tmp.copy(p.dir).multiplyScalar(CELL.radius * (0.55 + 0.9 * out * p.speed));
+        tmp.y += Math.sin(age * 6 + i) * 0.3;
+        s4.setScalar((1 - age) * p.size);
+        confetti[p.mesh].setMatrixAt(p.slot, m4.compose(tmp, p.q, s4));
+      });
+      for (const m of confetti) m.instanceMatrix.needsUpdate = true;
+    }
     // Sparks leave faster and brighter the harder the mitochondria work; none when they stop.
     if (SPARK) {
       const work = r.mitochondria * (1 - dying);
@@ -960,7 +996,10 @@ export function buildLivingCell({ reducedMotion = false } = {}) {
           const was = game.stage;
           game = tickRun(game, cell, env, d * speed, { pokes: pokesThisFrame });
           if (game.stage !== was) {
-            if (game.stage === 'won') saveStars(game.stars);
+            if (game.stage === 'won') {
+              saveStars(game.stars);
+              cheer = 1;
+            }
             emit('game');
           }
         }

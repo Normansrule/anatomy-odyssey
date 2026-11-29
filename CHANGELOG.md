@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.39.0
+
+- **A win you can see.** Reach a mission's goal and the cell answers: a burst of gold and teal flakes breaks out from it and drifts away, and its membrane glows gold at the rim before settling. With reduced motion the rim glows softly and nothing flies.
+- **Racking into focus.** Opening the Living cell lab, the camera swings in from afar and settles on the cell, as a microscope racks into focus. Touch the view or scroll and the camera is yours at once; with reduced motion it starts in place.
+
 ## 0.38.0
 
 - **Closer to the real cell.** Each mitochondrion now has a see-through outer membrane with its folded inner membrane (the cristae) inside, shelves reaching in from alternate sides as in a cutaway drawing, and it is the folds that glow as the mitochondrion works. Chromatin winds through the nucleus as beaded fibres, DNA wrapped round histones, instead of loose beads, and the nuclear pores sit flush in the envelope as small rings.
