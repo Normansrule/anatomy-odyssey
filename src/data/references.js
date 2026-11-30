@@ -20,6 +20,10 @@ export const REFERENCES = {
     text: 'Lang, R. M., et al. "Recommendations for Cardiac Chamber Quantification by Echocardiography in Adults." Journal of the American Society of Echocardiography 28(1):1–39, 2015.',
     url: 'https://doi.org/10.1016/j.echo.2014.10.003',
   },
+  'mri-sequences': {
+    text: 'Bitar, R., et al. "MR Pulse Sequences: What Every Radiologist Wants to Know but Is Afraid to Ask." RadioGraphics 26(2):513–537, 2006.',
+    url: 'https://doi.org/10.1148/rg.262055063',
+  },
   'radiopaedia-cxr': {
     text: 'Radiopaedia.org. "Chest radiograph" and related articles on reading plain films (CC BY-NC-SA 3.0).',
     url: 'https://radiopaedia.org/articles/chest-radiograph',

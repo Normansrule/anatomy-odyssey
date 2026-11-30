@@ -40,6 +40,8 @@ STATES = [
     ("T cells: receptor and peptide", "?dive=t-cells&step=tcr-mhc", None, DESKTOP),
     ("heart scan with its probe control", "?dive=circulatory&step=heart-scan", None, DESKTOP),
     ("phone: heart scan", "?dive=circulatory&step=heart-scan", "card", PHONE),
+    ("MRI scanner with its plane and weighting rows", "?dive=mri-scan&step=mri", None, DESKTOP),
+    ("phone: MRI scanner", "?dive=mri-scan&step=mri", "card", PHONE),
     ("reflex: knee jerk", "?dive=reflex&step=reflex-arc", None, DESKTOP),
     ("reflex: spinal cord", "?dive=reflex&step=spinal-cord", None, DESKTOP),
     ("digestive: absorbing cell", "?dive=digestive&step=enterocyte", None, DESKTOP),

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.40.0
+
+- **An MRI scanner.** A new module, MRI scan, slices the measured body the way a scanner does. Drag through 200 slices and the body opens at that slice, the cut picture lying in its place, while a light box beside it shows the slice as a scanner prints it: the plane and the sequence with its TR and TE, the slice number and height, the side letters and a 10 cm bar.
+- **T1 and T2, as radiologists read them.** Every tissue shows the grey it does on a real scan. On T1 fat shines and water is dark; on T2 water shines too, so the fluid round the brain and the urine in the bladder light up. The lungs and the airway stay black, flowing blood leaves a dark flow void in the heart and the aorta, each bone is white marrow in a black shell, and the brain is grey folds over white matter in a rim of fluid. The picture has a scanner's softness, grain and brighter edges near the coils.
+- **Three planes.** Axial cuts across the body, closing in on whatever it crosses, from the head to the knees; coronal cuts from the front and sagittal from the side, with the body turning to show the cut. Presets jump to the brain, heart, liver, kidneys, pelvis and knees in each plane, and the names can be switched off to read the slice yourself.
+
 ## 0.39.0
 
 - **A win you can see.** Reach a mission's goal and the cell answers: a burst of gold and teal flakes breaks out from it and drifts away, and its membrane glows gold at the rim before settling. With reduced motion the rim glows softly and nothing flies.

@@ -1,0 +1,304 @@
+// An MRI slice through the measured body. An MRI scanner does not take a
+// shadow, as an X-ray does: it reads the water and fat in one thin slab of you
+// and draws how brightly each spot answered. What makes a tissue bright depends
+// on how the scanner is set. On a T1-weighted scan fat is bright and water dark,
+// so the fluid round the brain and in the bladder is black; on a T2-weighted scan
+// water lights up too. Flowing blood leaves before it can answer, so vessels
+// show black on both (a "flow void"), and so does air, and the hard shell of a
+// bone (it has almost no free water), while the fatty marrow inside shines.
+//
+// This module cuts every part of the body with a plane (organKit.sectionLoops),
+// sorts each part into the tissue it would show as, and returns the outlines in
+// image coordinates, in the order a painter lays them down. It knows nothing of
+// canvases, so it runs (and is tested) in Node.
+
+import { sectionLoops } from '../scenes/organKit.js';
+
+/**
+ * The three planes a radiologist reads, each in the convention scans are shown in.
+ * `normal` is the slicing direction; `right` and `down` the image's axes in the body
+ * (the body stands on the floor in meters, facing +z, its left toward +x).
+ * Axial: seen from the feet, the patient's right on your left, the front at the top.
+ * Coronal: seen from the front, the patient's right on your left.
+ * Sagittal: seen from the patient's left, the front on your left.
+ */
+export const PLANES = {
+  axial: { name: 'Axial', normal: [0, 1, 0], right: [1, 0, 0], down: [0, 0, -1], ends: ['feet', 'head'], marks: { left: 'R', right: 'L', top: 'A', bottom: 'P' } },
+  coronal: { name: 'Coronal', normal: [0, 0, 1], right: [1, 0, 0], down: [0, -1, 0], ends: ['back', 'front'], marks: { left: 'R', right: 'L', top: 'S', bottom: 'I' } },
+  sagittal: { name: 'Sagittal', normal: [1, 0, 0], right: [0, 0, -1], down: [0, -1, 0], ends: ['right side', 'left side'], marks: { left: 'A', right: 'P', top: 'S', bottom: 'I' } },
+};
+
+/** How each tissue answers, 0 black to 1 white, on the two standard weightings. */
+export const SIGNAL = {
+  fat: { T1: 0.95, T2: 0.8 },
+  csf: { T1: 0.1, T2: 0.97 }, // the clear fluid round the brain and spinal cord
+  muscle: { T1: 0.36, T2: 0.24 },
+  tendon: { T1: 0.04, T2: 0.04 },
+  marrow: { T1: 0.82, T2: 0.58 },
+  cortex: { T1: 0.03, T2: 0.03 }, // a bone's hard shell, and tooth enamel
+  flow: { T1: 0.04, T2: 0.05 }, // flowing blood: the flow void
+  myocardium: { T1: 0.4, T2: 0.3 },
+  lung: { T1: 0.04, T2: 0.06 },
+  air: { T1: 0, T2: 0 },
+  grey: { T1: 0.42, T2: 0.6 },
+  white: { T1: 0.6, T2: 0.4 },
+  vitreous: { T1: 0.1, T2: 0.95 }, // the clear jelly of the eye
+  disc: { T1: 0.36, T2: 0.78 },
+  cartilage: { T1: 0.3, T2: 0.42 },
+  liver: { T1: 0.56, T2: 0.27 },
+  spleen: { T1: 0.4, T2: 0.62 },
+  kidney: { T1: 0.46, T2: 0.66 },
+  pancreas: { T1: 0.58, T2: 0.36 },
+  gut: { T1: 0.4, T2: 0.46 },
+  urine: { T1: 0.08, T2: 0.98 },
+  bile: { T1: 0.14, T2: 0.95 },
+  gland: { T1: 0.46, T2: 0.52 },
+  thymus: { T1: 0.7, T2: 0.6 },
+  skin: { T1: 0.5, T2: 0.42 },
+};
+
+/** The scanner settings printed on each image, as a scanner prints them. */
+export const WEIGHTING = {
+  T1: { name: 'T1-weighted', sequence: 'SE', tr: 520, te: 14, rule: 'Fat bright, water dark' },
+  T2: { name: 'T2-weighted', sequence: 'FSE', tr: 4200, te: 102, rule: 'Water bright too' },
+};
+
+const ORGANS = { liver: 'liver', spleen: 'spleen', kidney: 'kidney', pancreas: 'pancreas', gallbladder: 'bile', 'adrenal-gland': 'gland', thymus: 'thymus' };
+
+/**
+ * What a part shows as on the scan, as paint steps in order: each is
+ * { tissue, how } where how is 'solid' (fill every outline, holes and all),
+ * 'ring' (fill between outlines: a hollow part's wall), or 'edge' (draw the outline).
+ * `layer` orders the parts: what lies inside other things is painted later.
+ */
+export function mriRole(extras) {
+  const { tissue, card = '', label = '', system } = extras;
+  if (card === 'skin' && tissue === 'skin') return { layer: 0, paint: [{ tissue: 'fat', how: 'solid' }, { tissue: 'skin', how: 'edge', width: 0.0025 }] };
+  if (tissue === 'skin') return { layer: 1, paint: [{ tissue: 'cartilage', how: 'solid' }] }; // the outer ear
+  if (tissue === 'muscle') return { layer: 2, paint: [{ tissue: 'muscle', how: 'ring' }] };
+  if (tissue === 'tendon') return { layer: 2, paint: [{ tissue: 'tendon', how: 'ring' }] };
+  if (tissue === 'lung') return { layer: 3, paint: [{ tissue: 'lung', how: 'ring' }] };
+  if (tissue === 'organ' && system === 'digestive') return { layer: 3, paint: [{ tissue: ORGANS[card] ?? 'gut', how: 'ring' }] };
+  if (tissue === 'organ' && card === 'urinary-system' && /bladder/i.test(label)) return { layer: 3, paint: [{ tissue: 'gut', how: 'solid' }, { tissue: 'urine', how: 'ring' }] };
+  if (tissue === 'organ') return { layer: 3, paint: [{ tissue: ORGANS[card] ?? 'gland', how: 'ring' }] };
+  if (card === 'trachea' || card === 'bronchi') return { layer: 4, paint: [{ tissue: 'air', how: 'solid' }, { tissue: 'cartilage', how: 'edge', width: 0.0015 }] };
+  if (tissue === 'vessel' || tissue === 'vein') return { layer: 4, paint: [{ tissue: 'flow', how: 'solid' }] };
+  if (tissue === 'myocardium') return { layer: 4, paint: [{ tissue: 'flow', how: 'solid' }, { tissue: 'myocardium', how: 'ring' }] };
+  if (card === 'intervertebral-disc') return { layer: 5, paint: [{ tissue: 'disc', how: 'ring' }] };
+  if (tissue === 'cartilage') return card === 'heart-valves' ? null : { layer: 5, paint: [{ tissue: 'cartilage', how: 'ring' }] };
+  if (tissue === 'enamel') return { layer: 6, paint: [{ tissue: 'cortex', how: 'ring' }] };
+  if (tissue === 'bone') {
+    // A vertebra's ring holds the spinal canal, full of fluid; the bone itself is marrow inside a black shell.
+    const canal = card === 'vertebral-column' ? [{ tissue: 'csf', how: 'solid' }] : [];
+    return { layer: 6, paint: [...canal, { tissue: 'marrow', how: 'ring' }, { tissue: 'cortex', how: 'edge', width: 0.0028 }] };
+  }
+  if (tissue === 'brain') return { layer: 8, paint: [{ tissue: /corpus|brainstem/.test(card) ? 'white' : 'grey', how: 'ring' }] };
+  if (tissue === 'sclera') return { layer: 8, paint: [{ tissue: 'vitreous', how: 'solid' }, { tissue: 'tendon', how: 'edge', width: 0.0012 }] };
+  if (tissue === 'nerve') return { layer: 8, paint: [{ tissue: 'white', how: 'ring' }] };
+  return null;
+}
+
+/** The structures the scan names when names are on: card → the word printed. */
+export const MRI_NAMES = {
+  liver: 'Liver',
+  spleen: 'Spleen',
+  kidney: 'Kidney',
+  heart: 'Heart',
+  lungs: 'Lung',
+  aorta: 'Aorta',
+  brain: 'Brain',
+  cerebellum: 'Cerebellum',
+  stomach: 'Stomach',
+  'urinary-system': 'Bladder',
+  femur: 'Femur',
+  'vertebral-column': 'Spine',
+  eye: 'Eye',
+  pancreas: 'Pancreas',
+  tibia: 'Tibia',
+  humerus: 'Humerus',
+  'large-intestine': 'Colon',
+  trachea: 'Trachea',
+};
+
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const boxes = new WeakMap();
+
+/** A part's box (cached): [min, max] in meters. */
+function boxOf(geometry) {
+  let b = boxes.get(geometry);
+  if (!b) {
+    const p = geometry.attributes.position.array;
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < p.length; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        if (p[i + k] < min[k]) min[k] = p[i + k];
+        if (p[i + k] > max[k]) max[k] = p[i + k];
+      }
+    }
+    b = [min, max];
+    boxes.set(geometry, b);
+  }
+  return b;
+}
+
+/** How far along an axis a box reaches: [low, high]. */
+function spanOf([min, max], axis) {
+  let lo = 0;
+  let hi = 0;
+  for (let k = 0; k < 3; k++) {
+    const a = axis[k] * min[k];
+    const b = axis[k] * max[k];
+    lo += Math.min(a, b);
+    hi += Math.max(a, b);
+  }
+  return [lo, hi];
+}
+
+/**
+ * The field of view for a plane: how far the body reaches along the slicing
+ * direction (`depth`, meters) and across the image (`u`, `v`, meters, with a margin),
+ * all from the skin, so the picture holds still as the slice moves.
+ */
+export function mriFrame(parts, planeId) {
+  const plane = PLANES[planeId];
+  const skin = parts.find((p) => p.extras.card === 'skin' && p.extras.tissue === 'skin') ?? parts[0];
+  const box = boxOf(skin.geometry);
+  const depth = spanOf(box, plane.normal);
+  const u = spanOf(box, plane.right);
+  const v = spanOf(box, plane.down);
+  const pad = 0.04 * Math.max(u[1] - u[0], v[1] - v[0]);
+  // Widen the short side so the picture is never a sliver: room for the scanner's printing.
+  const grow = ([lo, hi], need) => {
+    const extra = Math.max(0, need - (hi - lo)) / 2;
+    return [lo - pad - extra, hi + pad + extra];
+  };
+  const wu = u[1] - u[0];
+  const wv = v[1] - v[0];
+  return { plane: planeId, depth, u: grow(u, wv * 0.62), v: grow(v, wu * 0.78) };
+}
+
+/** Where along the slicing direction a 0–1 slice position lies, in meters. */
+export function sliceAt(frame, t) {
+  return frame.depth[0] + (frame.depth[1] - frame.depth[0]) * Math.min(1, Math.max(0, t));
+}
+
+/** The 0–1 slice position that passes through a point (meters). */
+export function sliceThrough(frame, point) {
+  const d = dot(point, PLANES[frame.plane].normal);
+  return (d - frame.depth[0]) / (frame.depth[1] - frame.depth[0]);
+}
+
+/** A point's place on the image, in meters across (u) and down (v). */
+export function toImageUV(p, planeId) {
+  const plane = PLANES[planeId];
+  return [dot(p, plane.right), dot(p, plane.down)];
+}
+
+function loopArea(loop) {
+  let a = 0;
+  for (let i = 0; i < loop.length; i++) {
+    const [x0, y0] = loop[i];
+    const [x1, y1] = loop[(i + 1) % loop.length];
+    a += x0 * y1 - x1 * y0;
+  }
+  return Math.abs(a) / 2;
+}
+
+function centroid(loop) {
+  let x = 0;
+  let y = 0;
+  for (const p of loop) {
+    x += p[0];
+    y += p[1];
+  }
+  return [x / loop.length, y / loop.length];
+}
+
+/** The convex hull of 2D points (monotone chain). */
+export function hull(points) {
+  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length < 3) return pts;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (const p of pts.reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+/**
+ * Cut the body at slice position t (0–1) of a plane. Returns paint steps in order,
+ * each { tissue, how, width?, loops: [[[u, v], …], …] } in image meters, and the
+ * names of the larger structures cut, each { text, at: [u, v], area }.
+ */
+export function sliceBody(parts, planeId, t, frame = mriFrame(parts, planeId)) {
+  const plane = PLANES[planeId];
+  const d = sliceAt(frame, t);
+  const point = plane.normal.map((n) => n * d);
+  const cuts = [];
+  const brainPoints = [];
+  for (const part of parts) {
+    const role = mriRole(part.extras);
+    if (!role) continue;
+    const [lo, hi] = spanOf(boxOf(part.geometry), plane.normal);
+    if (d <= lo || d >= hi) continue;
+    const loops = sectionLoops(part.geometry, point, plane.normal).map((loop) => loop.map((p) => toImageUV(p, planeId)));
+    if (!loops.length) continue;
+    if (part.extras.tissue === 'brain') for (const l of loops) brainPoints.push(...l);
+    cuts.push({ part, role, loops });
+  }
+  cuts.sort((a, b) => a.role.layer - b.role.layer);
+  const steps = [];
+  // The brain's outline, a little wider, filled before its folds are laid over it.
+  const brainLayer = 8;
+  let fluidLaid = brainPoints.length < 3;
+  for (const cut of cuts) {
+    if (!fluidLaid && cut.role.layer >= brainLayer) {
+      const h = hull(brainPoints);
+      const c = centroid(h);
+      const grown = (k) => [h.map(([u, v]) => [c[0] + (u - c[0]) * k, c[1] + (v - c[1]) * k])];
+      // Fluid in a thin rim under the skull, white matter beneath the folds (the model has the folds of grey matter only).
+      steps.push({ tissue: 'csf', how: 'solid', loops: grown(1.045) }, { tissue: 'white', how: 'solid', loops: grown(0.97) });
+      fluidLaid = true;
+    }
+    for (const p of cut.role.paint) steps.push({ ...p, loops: cut.loops });
+  }
+  // Names: one per structure, at the middle of its largest outline, if it is big enough to read.
+  const byName = new Map();
+  for (const cut of cuts) {
+    const text = MRI_NAMES[cut.part.extras.card] ?? (cut.part.extras.tissue === 'brain' ? 'Brain' : null);
+    if (!text) continue;
+    for (const loop of cut.loops) {
+      const area = loopArea(loop);
+      if (area > (byName.get(text)?.area ?? 0)) byName.set(text, { text, at: centroid(loop), area });
+    }
+  }
+  // The window shown: the whole body for coronal and sagittal; for an axial slice a
+  // square closed in round the body at that level, as a radiographer sets the field of view.
+  let view = { u: frame.u, v: frame.v };
+  const skin = cuts.find((c) => c.part.extras.card === 'skin' && c.part.extras.tissue === 'skin');
+  if (planeId === 'axial' && skin) {
+    let [u0, u1, v0, v1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const loop of skin.loops) {
+      for (const [u, v] of loop) {
+        u0 = Math.min(u0, u);
+        u1 = Math.max(u1, u);
+        v0 = Math.min(v0, v);
+        v1 = Math.max(v1, v);
+      }
+    }
+    const side = Math.max(0.2, 1.14 * Math.max(u1 - u0, v1 - v0));
+    const cu = (u0 + u1) / 2;
+    const cv = (v0 + v1) / 2;
+    view = { u: [cu - side / 2, cu + side / 2], v: [cv - side / 2, cv + side / 2] };
+  }
+  const names = [...byName.values()].filter((n) => n.area > Math.min(8e-4, 1.2e-3 * (view.u[1] - view.u[0]) * (view.v[1] - view.v[0]))).sort((a, b) => b.area - a.area);
+  return { plane: planeId, depth: d, frame, view, steps, names };
+}

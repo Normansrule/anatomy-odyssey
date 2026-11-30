@@ -523,6 +523,32 @@ export const QUIZZES = {
       explain: 'This is reciprocal inhibition: a branch of the sensory fiber switches on an inhibitory neuron, so the opposing muscle does not fight the kick.',
     },
   ],
+  'mri-scan': [
+    {
+      q: 'On a T1-weighted MRI, which shows brightest?',
+      choices: ['The fluid round the brain', 'Fat, such as the marrow inside a bone', 'Flowing blood in the aorta', 'Air in the lungs'],
+      answer: 1,
+      explain: 'T1 makes fat bright and water dark. The fatty marrow inside each bone shines, inside the black shell of hard bone, while the fluid round the brain is black.',
+    },
+    {
+      q: 'You switch from T1 to T2. What changes most?',
+      choices: ['Bones turn white', 'Water lights up: the fluid round the brain, urine in the bladder, the jelly of the eye', 'The lungs turn white', 'Nothing; only the noise changes'],
+      answer: 1,
+      explain: 'On T2 water is bright too, which is why fluid, swelling and many diseases show best on T2.',
+    },
+    {
+      q: 'Why does the aorta look black on both weightings?',
+      choices: ['It is full of air', 'It is made of bone', 'Its blood flows out of the slice before the scanner can listen to it', 'The scanner cannot see the chest'],
+      answer: 2,
+      explain: 'Blood rushing through the slice is replaced before its answer is read, so it leaves no signal: a flow void.',
+    },
+    {
+      q: 'On an axial slice, where is the patient’s right?',
+      choices: ['On your right', 'On your left, as if you looked up from their feet', 'At the top', 'It depends on the scanner'],
+      answer: 1,
+      explain: 'Axial slices are viewed from the feet, so the patient’s right is on your left and the front of the body is at the top.',
+    },
+  ],
   'living-cell': [
     {
       q: 'Which part of a human cell keeps water from bursting it, as a wall does in a plant cell?',

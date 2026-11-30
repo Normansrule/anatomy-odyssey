@@ -1,0 +1,229 @@
+// Paints an MRI slice (from science/mriSlice.js) on a 2D canvas as a scanner
+// shows it: grey levels by tissue, a touch of blur (a scanner's pixels are
+// about a millimeter across), the faint grain every MR image carries, the
+// brighter rim near the receiver coils, and the scanner's own printing: the
+// settings, the slice position, the side letters and a 10 cm bar.
+import { SIGNAL, WEIGHTING, PLANES } from '../science/mriSlice.js';
+
+/** Canvas size for a window ({ u, v } in meters): the long side `long` pixels, the short side to match. */
+export function mriCanvasSize(frame, long = 720) {
+  const w = frame.u[1] - frame.u[0];
+  const h = frame.v[1] - frame.v[0];
+  const s = long / Math.max(w, h);
+  return { width: Math.round((w * s) / 2) * 2, height: Math.round((h * s) / 2) * 2, scale: s };
+}
+
+/** A grey from 0–1, through the scanner's window (contrast stretched a little). */
+function grey(x) {
+  const g = Math.round(255 * Math.min(1, Math.max(0, (x - 0.02) / 0.96)));
+  return `rgb(${g},${g},${g})`;
+}
+
+/** Deterministic noise, so the same slice draws the same grain. */
+function noise(seed) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return (s >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Paint `slice` on `canvas` (sized by mriCanvasSize) with weighting 'T1' or 'T2'.
+ * `names` prints the labels; `index` and `count` number the slice as a series does.
+ */
+export function paintMri(canvas, slice, { weighting = 'T1', names = true, index = 1, count = 1, scratch, overlay = true } = {}) {
+  const frame = slice.view ?? slice.frame;
+  const W = canvas.width;
+  const H = canvas.height;
+  const s = W / (frame.u[1] - frame.u[0]);
+  const X = (u) => (u - frame.u[0]) * s;
+  const Y = (v) => (v - frame.v[0]) * s;
+  // Draw the tissue on a scratch canvas, then copy it across softened.
+  const work = scratch ?? canvas.ownerDocument?.createElement('canvas') ?? canvas;
+  work.width = W;
+  work.height = H;
+  const g = work.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  g.lineJoin = 'round';
+  const trace = (loop) => {
+    g.moveTo(X(loop[0][0]), Y(loop[0][1]));
+    for (let i = 1; i < loop.length; i++) g.lineTo(X(loop[i][0]), Y(loop[i][1]));
+    g.closePath();
+  };
+  for (const step of slice.steps) {
+    const color = grey(SIGNAL[step.tissue][weighting]);
+    if (step.how === 'edge') {
+      g.strokeStyle = color;
+      g.lineWidth = Math.max(1, step.width * s);
+      g.beginPath();
+      for (const loop of step.loops) trace(loop);
+      g.stroke();
+      continue;
+    }
+    g.fillStyle = color;
+    if (step.how === 'ring') {
+      g.beginPath();
+      for (const loop of step.loops) trace(loop);
+      g.fill('evenodd');
+    } else {
+      for (const loop of step.loops) {
+        g.beginPath();
+        trace(loop);
+        g.fill();
+      }
+    }
+  }
+  const ctx = canvas.getContext('2d');
+  if (work !== canvas) {
+    ctx.save();
+    ctx.filter = 'blur(0.7px)';
+    ctx.drawImage(work, 0, 0);
+    ctx.restore();
+  }
+  // Grain (Rician: the magnitude of a signal with noise in both channels) and coil shading.
+  const img = ctx.getImageData(0, 0, W, H);
+  const px = img.data;
+  const rand = noise(Math.round(slice.depth * 1e4) + (weighting === 'T2' ? 7 : 0));
+  // Tissue is never perfectly even: a soft, coarse mottle, about 6 mm across.
+  const cell = Math.max(4, Math.round(0.006 * s));
+  const gw = Math.ceil(W / cell) + 2;
+  const gh = Math.ceil(H / cell) + 2;
+  const grid = new Float32Array(gw * gh).map(() => (rand() - 0.5) * 0.09);
+  const mottle = (x, y) => {
+    const gx = x / cell;
+    const gy = y / cell;
+    const x0 = Math.floor(gx);
+    const y0 = Math.floor(gy);
+    const fx = gx - x0;
+    const fy = gy - y0;
+    const at = (i, j) => grid[(y0 + j) * gw + x0 + i];
+    return at(0, 0) * (1 - fx) * (1 - fy) + at(1, 0) * fx * (1 - fy) + at(0, 1) * (1 - fx) * fy + at(1, 1) * fx * fy;
+  };
+  const cx = W / 2;
+  const cy = H / 2;
+  const r2 = (cx * cx + cy * cy) * 0.55;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      const a = px[i] / 255;
+      const coil = 0.86 + 0.22 * Math.min(1, ((x - cx) ** 2 + (y - cy) ** 2) / r2);
+      const n1 = (rand() + rand() + rand() - 1.5) * 0.045;
+      const n2 = (rand() + rand() + rand() - 1.5) * 0.045;
+      const m = Math.hypot(a * coil * (1 + mottle(x, y)) + n1, n2);
+      const v = Math.max(0, Math.min(255, Math.round(m * 255)));
+      px[i] = v;
+      px[i + 1] = v;
+      px[i + 2] = v;
+      px[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  if (overlay) printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y });
+}
+
+/**
+ * Copy a picture painted with `overlay: false` from `from` onto `canvas` and print
+ * the scanner's text over it, so one costly paint serves both a bare and a printed copy.
+ */
+export function printMri(canvas, from, slice, { weighting = 'T1', names = true, index = 1, count = 1 } = {}) {
+  const frame = slice.view ?? slice.frame;
+  const s = canvas.width / (frame.u[1] - frame.u[0]);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(from, 0, 0);
+  printOverlay(ctx, slice, { weighting, names, index, count, s, X: (u) => (u - frame.u[0]) * s, Y: (v) => (v - frame.v[0]) * s });
+}
+
+function printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y }) {
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  const plane = PLANES[slice.plane];
+  const w = WEIGHTING[weighting];
+  const font = (px, weight = 600) => `${weight} ${px}px Archivo, "Helvetica Neue", Arial, sans-serif`;
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = 'rgba(235,240,245,0.92)';
+  ctx.font = font(15, 700);
+  ctx.textAlign = 'left';
+  ctx.fillText(`${plane.name} · ${w.name}`, 12, 10);
+  ctx.font = font(12, 500);
+  ctx.fillStyle = 'rgba(200,210,220,0.8)';
+  ctx.fillText(`${w.sequence}  TR ${w.tr}  TE ${w.te}`, 12, 30);
+  ctx.textAlign = 'right';
+  ctx.fillText(`Im ${index}/${count}`, W - 12, 12);
+  ctx.fillText(`${slice.plane === 'axial' ? 'Height' : slice.plane === 'coronal' ? 'Depth' : 'Side'} ${(slice.depth * 100).toFixed(1)} cm`, W - 12, 30);
+  // The side letters at the middle of each edge.
+  ctx.font = font(16, 700);
+  ctx.fillStyle = 'rgba(255,214,90,0.9)';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(plane.marks.left, 8, H / 2);
+  ctx.textAlign = 'right';
+  ctx.fillText(plane.marks.right, W - 8, H / 2);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText(plane.marks.top, W / 2, 52);
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(plane.marks.bottom, W / 2, H - 8);
+  // A 10 cm bar, bottom right (the side letter sits bottom middle).
+  const bar = 0.1 * s;
+  const x0 = W - 14 - bar;
+  ctx.strokeStyle = 'rgba(235,240,245,0.85)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x0, H - 18);
+  ctx.lineTo(x0 + bar, H - 18);
+  for (let k = 0; k <= 10; k++) {
+    const x = x0 + (bar * k) / 10;
+    ctx.moveTo(x, H - 18);
+    ctx.lineTo(x, H - (k % 5 ? 22 : 26));
+  }
+  ctx.stroke();
+  ctx.font = font(11, 600);
+  ctx.fillStyle = 'rgba(235,240,245,0.85)';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('10 cm', x0 + bar, H - 28);
+  if (!names) return;
+  // Names, each on a dark tag with a dot at the structure.
+  ctx.font = font(12, 700);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  const placed = [];
+  for (const n of slice.names.slice(0, 9)) {
+    const x = X(n.at[0]);
+    const y = Y(n.at[1]);
+    const tw = ctx.measureText(n.text).width + 12;
+    const tx = Math.min(W - tw - 6, x + 8);
+    if (placed.some(([px, py]) => Math.abs(px - tx) < tw && Math.abs(py - y) < 20)) continue;
+    placed.push([tx, y]);
+    ctx.fillStyle = 'rgba(255,214,90,0.95)';
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(8,12,16,0.72)';
+    ctx.fillRect(tx, y - 10, tw, 20);
+    ctx.fillStyle = 'rgba(255,236,170,0.98)';
+    ctx.fillText(n.text, tx + 6, y + 0.5);
+  }
+}
+
+/** A mask of the body's outline on the slice (white inside the skin, black outside), for the slice shown in the cut. */
+export function paintMask(canvas, slice) {
+  const frame = slice.view ?? slice.frame;
+  const g = canvas.getContext('2d');
+  const s = canvas.width / (frame.u[1] - frame.u[0]);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = '#fff';
+  const skin = slice.steps.find((x) => x.tissue === 'fat');
+  for (const loop of skin?.loops ?? []) {
+    g.beginPath();
+    g.moveTo((loop[0][0] - frame.u[0]) * s, (loop[0][1] - frame.v[0]) * s);
+    for (const [u, v] of loop) g.lineTo((u - frame.u[0]) * s, (v - frame.v[0]) * s);
+    g.closePath();
+    g.fill();
+  }
+}

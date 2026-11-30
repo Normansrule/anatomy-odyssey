@@ -148,6 +148,11 @@ export const STATS = {
     { value: '28', unit: 'ATP', label: 'from each glucose in the mitochondria, on top of 2 from glycolysis' },
     { value: '70', unit: 'mV', label: 'held across the membrane at rest, negative inside' },
   ],
+  mri: [
+    { value: '1.5–3', unit: 'tesla', label: 'the field of a hospital MRI magnet, about 30 000 to 60 000 times Earth’s' },
+    { value: '0', unit: 'mSv', label: 'of ionizing radiation: MRI uses a magnet and radio waves' },
+    { value: '1977', unit: 'year', label: 'of the first MRI scan of a human body' },
+  ],
   'x-ray': [
     { value: '1895', unit: 'year', label: 'Wilhelm Röntgen made the first X-ray picture, of his wife’s hand' },
     { value: '0.02', unit: 'mSv', label: 'for a chest film, about two to three days of natural background radiation' },

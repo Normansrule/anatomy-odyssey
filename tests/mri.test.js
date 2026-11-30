@@ -1,0 +1,109 @@
+// The MRI scanner: slicing the measured body, what each tissue shows as on
+// T1 and T2, and the scene's controls.
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { Vector3 } from 'three/webgpu';
+import { loadBodyParts } from '../src/scenes/bodyMeshes.js';
+import { PLANES, SIGNAL, mriRole, mriFrame, sliceBody, sliceThrough, sliceAt, hull } from '../src/science/mriSlice.js';
+import { buildMriScan } from '../src/scenes/mriScan.js';
+
+const bytes = readFileSync(new URL('../assets/anatomy/body.glb', import.meta.url));
+const fileFetch = async () => ({ ok: true, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+
+describe('what each tissue shows as', () => {
+  it('T1 makes fat bright and water dark; T2 lights water up', () => {
+    expect(SIGNAL.fat.T1).toBeGreaterThan(SIGNAL.csf.T1 + 0.5);
+    expect(SIGNAL.csf.T2).toBeGreaterThan(SIGNAL.csf.T1 + 0.5);
+    expect(SIGNAL.urine.T2).toBeGreaterThan(SIGNAL.muscle.T2);
+    // Flowing blood, air and a bone's hard shell stay black on both.
+    for (const t of ['flow', 'air', 'cortex']) for (const w of ['T1', 'T2']) expect(SIGNAL[t][w]).toBeLessThan(0.06);
+    // Marrow shines on T1, inside its black shell.
+    expect(SIGNAL.marrow.T1).toBeGreaterThan(0.7);
+  });
+
+  it('sorts each part into its tissue, and paints what lies inside later', () => {
+    expect(mriRole({ tissue: 'skin', card: 'skin' }).paint[0].tissue).toBe('fat');
+    expect(mriRole({ tissue: 'bone', card: 'vertebral-column' }).paint.map((p) => p.tissue)).toEqual(['csf', 'marrow', 'cortex']);
+    expect(mriRole({ tissue: 'myocardium', card: 'heart' }).paint.map((p) => p.tissue)).toEqual(['flow', 'myocardium']);
+    expect(mriRole({ tissue: 'organ', card: 'urinary-system', label: 'Bladder', system: 'urinary' }).paint.at(-1).tissue).toBe('urine');
+    expect(mriRole({ tissue: 'cartilage', card: 'heart-valves' })).toBeNull();
+    expect(mriRole({ tissue: 'skin', card: 'skin' }).layer).toBeLessThan(mriRole({ tissue: 'bone', card: 'femur' }).layer);
+  });
+
+  it('wraps points in their convex hull', () => {
+    const h = hull([[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]]);
+    expect(h).toHaveLength(4);
+  });
+});
+
+describe('slicing the measured body', async () => {
+  const parts = await loadBodyParts({ fetchImpl: fileFetch });
+  const axial = mriFrame(parts, 'axial');
+  const heartAt = (() => {
+    const heart = parts.find((p) => p.extras.card === 'heart').geometry;
+    heart.computeBoundingBox();
+    return heart.boundingBox.getCenter(new Vector3());
+  })();
+
+  it('frames each plane from the skin, from feet to head for axial slices', () => {
+    expect(axial.depth[0]).toBeLessThan(0.02);
+    expect(axial.depth[1]).toBeGreaterThan(1.5);
+    const t = sliceThrough(axial, [0, 1.2, 0]);
+    expect(sliceAt(axial, t)).toBeCloseTo(1.2, 6);
+    for (const id of Object.keys(PLANES)) {
+      const f = mriFrame(parts, id);
+      expect(f.u[1]).toBeGreaterThan(f.u[0]);
+      expect(f.v[1]).toBeGreaterThan(f.v[0]);
+    }
+  });
+
+  it('cuts the chest at the heart: black lungs, the heart wall round its dark blood, the spine', () => {
+    const s = sliceBody(parts, 'axial', sliceThrough(axial, [heartAt.x, heartAt.y, heartAt.z]), axial);
+    const tissues = new Set(s.steps.map((x) => x.tissue));
+    for (const t of ['fat', 'lung', 'flow', 'myocardium', 'marrow', 'cortex', 'csf']) expect(tissues).toContain(t);
+    expect(s.names.map((n) => n.text)).toEqual(expect.arrayContaining(['Heart', 'Lung']));
+    // The skin is painted first, as the background of fat everything else lies in.
+    expect(s.steps[0].tissue).toBe('fat');
+    // The axial window closes in on the chest: square, and narrower than the body is tall.
+    expect(s.view.u[1] - s.view.u[0]).toBeCloseTo(s.view.v[1] - s.view.v[0], 6);
+    expect(s.view.u[1] - s.view.u[0]).toBeLessThan(1);
+  });
+
+  it('cuts the head through the brain: fluid under the skull, white matter, grey folds over it', () => {
+    const s = sliceBody(parts, 'axial', sliceThrough(axial, [0, 1.52, 0]), axial);
+    const order = s.steps.map((x) => x.tissue);
+    expect(order).toContain('grey');
+    expect(order.indexOf('csf')).toBeLessThan(order.indexOf('grey'));
+    expect(order.indexOf('white')).toBeLessThan(order.indexOf('grey'));
+    // A head is much smaller than a chest, so the window is too.
+    expect(s.view.u[1] - s.view.u[0]).toBeLessThan(0.35);
+  });
+
+  it('cuts down the middle of the body on a sagittal slice: brain, airway and the whole spine', () => {
+    const f = mriFrame(parts, 'sagittal');
+    const s = sliceBody(parts, 'sagittal', sliceThrough(f, [0, 0, 0]), f);
+    expect(s.names.map((n) => n.text)).toEqual(expect.arrayContaining(['Spine']));
+    expect(s.steps.some((x) => x.tissue === 'air')).toBe(true);
+  });
+
+  it('builds the scanner scene: plane, weighting and names change the picture, presets follow the plane', () => {
+    const built = buildMriScan({ reducedMotion: true });
+    expect(built.detailed).toBe(true);
+    const c = built.controls;
+    expect(c.groups.map((g) => g.label)).toEqual(['Plane', 'Weighting', 'Names']);
+    const heart = c.presets.find((p) => p.label === 'Heart');
+    // It opens on the heart.
+    expect(c.value).toBeCloseTo(heart.value, 6);
+    expect(built.slice().names.map((n) => n.text)).toContain('Heart');
+    const axialHeart = heart.value;
+    expect(c.groups[0].set('coronal')).toMatch(/Coronal/);
+    expect(heart.value).not.toBeCloseTo(axialHeart, 2);
+    built.update(0.1, {});
+    expect(built.slice().plane).toBe('coronal');
+    expect(c.set(heart.value)).toMatch(/heart/i);
+    expect(c.groups[1].set('T2')).toMatch(/water is bright/);
+    built.update(0.1, {});
+    expect(built.shown()).toMatchObject({ plane: 'coronal', weighting: 'T2', names: true });
+    built.dispose();
+  });
+});

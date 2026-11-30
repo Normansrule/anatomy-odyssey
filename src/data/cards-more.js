@@ -54,6 +54,18 @@ export const MORE_CARDS = [
     labels: ['Measured shape', 'Illustrative, not clinical'],
   },
   {
+    id: 'mri',
+    title: 'MRI scan',
+    aliases: ['mri', 'magnetic resonance imaging', 'mr scan', 't1', 't2', 'axial', 'coronal', 'sagittal', 'mri slice'],
+    home: 'body',
+    size: 'Each slice a few millimeters thick; a scan holds hundreds of them, with no radiation',
+    what: 'An MRI scanner does not take a shadow, as an X-ray does. A strong magnet lines up the hydrogen in the water and fat of your body, radio pulses tip it over, and the scanner listens as it settles back, one thin slice at a time. Each spot is drawn as bright as it answered.',
+    why: 'It shows soft tissue that X-rays miss: the brain and spinal cord, ligaments and cartilage in a knee, a tumor in the liver, a slipped disc pressing on a nerve, and it uses no ionizing radiation.',
+    expert: 'Radiologists scroll through a stack of slices in three planes: axial (across the body, read as if from the feet, the patient’s right on your left), coronal (face to face) and sagittal (from the side). How bright a tissue shows depends on the weighting. On T1, fat is bright and water dark, so anatomy is crisp and the fluid round the brain is black; on T2 water is bright too, so swelling, cysts and fluid light up. Flowing blood leaves the slice before it can answer and shows black (a flow void), as does air, and the hard shell of a bone, while the fatty marrow inside shines. Here each part of the measured body is cut at the slice and painted with the typical brightness of its tissue; the picture is illustrative, not a simulated acquisition.',
+    refs: ['mri-sequences', 'bodyparts3d'],
+    labels: ['Measured shape', 'Illustrative, not clinical'],
+  },
+  {
     id: 'left-ventricle',
     title: 'Left ventricle',
     aliases: ['lv', 'myocardium', 'heart muscle'],

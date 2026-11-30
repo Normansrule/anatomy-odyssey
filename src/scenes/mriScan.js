@@ -1,0 +1,345 @@
+// Tier 1: an MRI scan of the whole measured body. 1 scene unit = 1 m.
+//
+// Radiologists read an MRI as a stack of thin slices, scrolling through them
+// and building the body back up in their heads. Here the slice is cut through
+// the real body (BodyParts3D): the part of the body on your side of the slice
+// is taken away, the scan picture stands in the cut exactly where it was taken,
+// and a light box beside the body shows the same picture large, as the scanner
+// prints it. Scroll the slice through the body, turn the plane (axial, coronal,
+// sagittal) and switch the weighting (T1, T2) to see which tissues light up.
+import * as THREE from 'three/webgpu';
+import { materialBank, pick, disposeTree, COLORS } from './kit.js';
+import { bodyParts } from './bodyMeshes.js';
+import { PLANES, WEIGHTING, mriFrame, sliceBody, sliceThrough } from '../science/mriSlice.js';
+import { paintMri, printMri, paintMask, mriCanvasSize } from '../ui/mriPainter.js';
+
+export const PLANE_TEXT = {
+  axial: 'Axial slices cut straight across the body, like slices of bread, and are read as if from the feet: the patient’s right is on your left and the front is at the top.',
+  coronal: 'Coronal slices cut from side to side, as if you stood the person against a wall and sliced parallel to it. You see them face to face, so their right is on your left.',
+  sagittal: 'Sagittal slices cut from front to back. The one down the middle splits the body into right and left halves and shows the whole spine, the brain and the airway in one picture.',
+};
+
+export const WEIGHTING_TEXT = {
+  T1: 'T1-weighted: fat is bright and water is dark. It shows anatomy crisply, so the fatty marrow in each bone shines and the fluid round the brain is black.',
+  T2: 'T2-weighted: water is bright too. Fluid, the brain’s clear fluid, urine in the bladder, the jelly of the eye, lights up, which is why T2 is where swelling and many diseases show.',
+};
+
+/** Where each landmark sits, for the preset buttons: card, and for a pair, which side (right, x < 0). */
+const LANDMARKS = [
+  { label: 'Brain', card: 'brain', text: 'The brain: grey matter on the folds, white matter beneath them, and dark or bright fluid in a thin rim under the skull, depending on the weighting.' },
+  { label: 'Heart', card: 'heart', text: 'The chest: the heart between the black lungs. Flowing blood in the chambers and the aorta leaves no signal, so they show black (a flow void).' },
+  { label: 'Liver', card: 'liver', text: 'The upper abdomen: the liver fills the right side, under the dome of the diaphragm. On T1 it is a little brighter than the spleen; on T2 darker.' },
+  { label: 'Kidneys', card: 'kidney', right: true, text: 'The kidneys sit against the back muscles on either side of the spine, cushioned in bright fat.' },
+  { label: 'Pelvis', card: 'urinary-system', match: /bladder/i, text: 'The pelvis: the bladder in front, black on T1 and white on T2 because it holds urine, inside the ring of the hip bones.' },
+  { label: 'Knees', card: 'patella', right: true, text: 'The knee: the thigh and shin bones meet, their fatty marrow bright on T1, inside a black shell of hard bone.' },
+];
+
+function centerOf(parts, { card, match, right }) {
+  const hit = parts.filter((p) => p.extras.card === card && (!match || match.test(p.extras.label)) && p.extras.tissue !== 'vessel' && p.extras.tissue !== 'vein');
+  const c = [0, 0, 0];
+  let n = 0;
+  for (const p of hit) {
+    const a = p.geometry.attributes.position.array;
+    for (let i = 0; i < a.length; i += 9) {
+      if (right && a[i] > 0) continue;
+      c[0] += a[i];
+      c[1] += a[i + 1];
+      c[2] += a[i + 2];
+      n++;
+    }
+  }
+  return n ? c.map((x) => x / n) : null;
+}
+
+/** How the body turns so the cut face looks at you, for each plane (a little off square, to see it is a body). */
+const FACING = {
+  axial: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.95, -0.45, 0, 'YXZ')),
+  coronal: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, -0.28, 0, 'YXZ')),
+  sagittal: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, -Math.PI / 2 + 0.3, 0, 'YXZ')),
+};
+
+/** Which side of the slice is kept: the plane's normal points into what stays. */
+const KEEP = { axial: 1, coronal: -1, sagittal: -1 };
+
+const TISSUE_COLOR = {
+  bone: COLORS.bone,
+  enamel: 0xf4efe2,
+  cartilage: COLORS.cartilage,
+  vessel: COLORS.artery,
+  vein: COLORS.vein,
+  myocardium: 0xb8475a,
+  lung: COLORS.lung,
+  brain: 0xe6b9b4,
+  sclera: 0xf2f0ea,
+  nerve: COLORS.nerve,
+};
+const ORGAN_COLOR = { liver: 0x8f3b2f, spleen: 0x7a2f45, kidney: 0x9a4040, stomach: 0xdc9a86, 'small-intestine': 0xe0a48c, 'large-intestine': 0xc99278, pancreas: 0xe0b27a, gallbladder: 0x6f9a52, 'urinary-system': 0xe0c070, thymus: 0xe2c0a0 };
+
+export function buildMriScan({ reducedMotion = false } = {}) {
+  const parts = bodyParts();
+  const M = materialBank();
+  const root = new THREE.Group();
+  if (!parts) {
+    // Until the body's anatomy arrives: an empty light box.
+    const box = pick(new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.9), M.basic(0x0a0e12)), 'mri', 'The light box, waiting for the scan');
+    root.add(box);
+    return { root, metersPerUnit: 1, frameWidth: 1.2, detailed: false, update() {}, dispose: () => { box.geometry.dispose(); M.dispose(); } };
+  }
+
+  const skin = parts.find((p) => p.extras.card === 'skin' && p.extras.tissue === 'skin');
+  skin.geometry.computeBoundingBox();
+  const center = skin.geometry.boundingBox.getCenter(new THREE.Vector3());
+
+  // The body, centered on its middle so it turns about it, inside a group that clips it at the slice.
+  const pivot = new THREE.Group();
+  root.add(pivot);
+  const clipper = new THREE.ClippingGroup();
+  const body = new THREE.Group();
+  body.position.copy(center).negate();
+  clipper.add(body);
+  pivot.add(body.parent);
+  const keepPlane = new THREE.Plane();
+  clipper.clippingPlanes = [keepPlane];
+  const glass = M(0xe9c6b0, { roughness: 0.35, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+  for (const part of parts) {
+    const { tissue, card, label } = part.extras;
+    if (tissue === 'muscle' || tissue === 'tendon') continue; // the slice shows them; the 3D body shows bones and organs in glass
+    let material;
+    if (card === 'skin' && tissue === 'skin') material = glass;
+    else if (tissue === 'skin') continue;
+    else if (tissue === 'organ') material = M(ORGAN_COLOR[card] ?? 0xc98a7a, { roughness: 0.5, side: THREE.DoubleSide });
+    else material = M(TISSUE_COLOR[tissue] ?? 0xd0a090, { roughness: 0.5, side: THREE.DoubleSide });
+    const mesh = pick(new THREE.Mesh(part.geometry, material), card, label);
+    if (material === glass) mesh.renderOrder = 3;
+    body.add(mesh);
+  }
+
+  // The scan picture, drawn on a canvas, shown twice: bare in the cut, and printed with
+  // the scanner's text and names, large on the light box.
+  const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+  const bare = typeof document === 'undefined' ? null : document.createElement('canvas');
+  const scratch = typeof document === 'undefined' ? null : document.createElement('canvas');
+  const texture = canvas ? new THREE.CanvasTexture(canvas) : new THREE.Texture();
+  const bareTexture = bare ? new THREE.CanvasTexture(bare) : new THREE.Texture();
+  for (const tx of [texture, bareTexture]) {
+    tx.colorSpace = THREE.SRGBColorSpace;
+    tx.anisotropy = 4;
+  }
+  // In the cut, only the body's own outline shows: a mask makes the air round it clear.
+  const maskCanvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+  const maskTexture = maskCanvas ? new THREE.CanvasTexture(maskCanvas) : new THREE.Texture();
+  const sliceGeo = new THREE.PlaneGeometry(1, 1);
+  const inCut = pick(new THREE.Mesh(sliceGeo, M.basic(0xffffff, { map: bareTexture, alphaMap: maskTexture, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false })), 'mri', 'The MRI slice, where it was taken');
+  inCut.matrixAutoUpdate = false;
+  inCut.renderOrder = 10; // over the glass skin and the ghost: what lay in front of it is cut away
+  inCut.material.depthTest = false;
+  // Outside the clipping group (it lies on the cut), but placed and turned just like the body.
+  const unclipped = new THREE.Group();
+  unclipped.position.copy(body.position);
+  unclipped.add(inCut);
+  pivot.add(unclipped);
+  // A ghost of the whole body, so the slice can be seen in its place even where the body is cut away.
+  const ghost = new THREE.Mesh(skin.geometry, M(0xbfd8e8, { roughness: 0.6, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+  ghost.renderOrder = 4;
+  ghost.raycast = () => {};
+  unclipped.add(ghost);
+  const edgeGeo = new THREE.EdgesGeometry(sliceGeo);
+  const edge = new THREE.LineSegments(edgeGeo, M.line(0x6fe3ff, { toneMapped: false, transparent: true, opacity: 0.55 }));
+  inCut.add(edge);
+
+  const SCREEN_H = 0.7;
+  const lightBox = new THREE.Group();
+  root.add(lightBox);
+  const screen = pick(new THREE.Mesh(sliceGeo, M.basic(0xffffff, { map: texture, toneMapped: false })), 'mri', 'The MRI slice on the light box');
+  const bezel = new THREE.Mesh(sliceGeo, M.basic(0x0b0f14));
+  bezel.position.z = -0.004;
+  lightBox.add(bezel, screen);
+
+  // The state: plane, slice position, weighting, names.
+  const frames = Object.fromEntries(Object.keys(PLANES).map((id) => [id, mriFrame(parts, id)]));
+  const spots = LANDMARKS.map((l) => ({ ...l, at: centerOf(parts, l) })).filter((l) => l.at);
+  let planeId = 'axial';
+  let t = 0.73;
+  let weighting = 'T1';
+  let namesOn = true;
+  let slice = null;
+  let dirty = true;
+  let sinceCut = 1;
+  const COUNT = 200;
+  const facing = FACING.axial.clone();
+
+  function placeSlice() {
+    const plane = PLANES[planeId];
+    const view = slice.view;
+    const U = new THREE.Vector3(...plane.right);
+    const Vd = new THREE.Vector3(...plane.down);
+    const N = new THREE.Vector3(...plane.normal);
+    const up = Vd.clone().negate();
+    const out = new THREE.Vector3().crossVectors(U, up);
+    const uc = (view.u[0] + view.u[1]) / 2;
+    const vc = (view.v[0] + view.v[1]) / 2;
+    const at = U.clone().multiplyScalar(uc).addScaledVector(Vd, vc).addScaledVector(N, slice.depth);
+    const m = new THREE.Matrix4().makeBasis(U.multiplyScalar(view.u[1] - view.u[0]), up.multiplyScalar(view.v[1] - view.v[0]), out);
+    m.setPosition(at);
+    inCut.matrix.copy(m);
+    // The slab's outline helps read an axial cut lying in the body; on an upright cut it is only a frame round the air.
+    edge.visible = planeId === 'axial';
+    inCut.matrixWorldNeedsUpdate = true;
+    // Keep what lies beyond the slice; take away what lies toward you.
+    keepPlane.normal.set(...plane.normal).multiplyScalar(KEEP[planeId]);
+    keepPlane.constant = -KEEP[planeId] * (slice.depth + KEEP[planeId] * 0.002);
+    keepLocal.copy(keepPlane);
+  }
+  const keepLocal = new THREE.Plane();
+
+  function recut() {
+    dirty = false;
+    sinceCut = 0;
+    slice = sliceBody(parts, planeId, t, frames[planeId]);
+    placeSlice();
+    if (!canvas) return;
+    const size = mriCanvasSize(slice.view, 720);
+    if (canvas.width !== size.width || canvas.height !== size.height) {
+      canvas.width = size.width;
+      canvas.height = size.height;
+      bare.width = size.width;
+      bare.height = size.height;
+      maskCanvas.width = size.width;
+      maskCanvas.height = size.height;
+      texture.dispose(); // a new size needs a new texture on the GPU
+      bareTexture.dispose();
+      maskTexture.dispose();
+    }
+    paintMask(maskCanvas, slice);
+    maskTexture.needsUpdate = true;
+    const series = { weighting, names: namesOn, index: Math.round(t * (COUNT - 1)) + 1, count: COUNT };
+    paintMri(bare, slice, { ...series, scratch, overlay: false });
+    printMri(canvas, bare, slice, series);
+    texture.needsUpdate = true;
+    bareTexture.needsUpdate = true;
+    const aspect = canvas.width / canvas.height;
+    // A tall picture (a whole body, upright) gets a taller screen, so it reads at the same size.
+    const h = aspect > 1.2 ? SCREEN_H / aspect * 1.25 : aspect < 0.9 ? SCREEN_H * 1.45 : SCREEN_H;
+    screen.scale.set(h * aspect, h, 1);
+    bezel.scale.set(h * aspect + 0.05, h + 0.05, 1);
+  }
+
+  function setPresetValues() {
+    for (const p of controls.presets) p.value = Math.min(1, Math.max(0, sliceThrough(frames[planeId], spots.find((s) => s.label === p.label).at)));
+  }
+
+  const planeGroup = {
+    label: 'Plane',
+    options: Object.entries(PLANES).map(([id, p]) => ({ label: p.name, value: id })),
+    value: planeId,
+    set(v) {
+      // Keep the slice at the same landmark when the plane turns: start from the middle of the body's depth.
+      planeId = v;
+      planeGroup.value = v;
+      t = v === 'axial' ? t : 0.5;
+      controls.value = t;
+      facing.copy(FACING[v]);
+      setPresetValues();
+      dirty = true;
+      return PLANE_TEXT[v];
+    },
+  };
+  const weightingGroup = {
+    label: 'Weighting',
+    options: [
+      { label: 'T1', value: 'T1' },
+      { label: 'T2', value: 'T2' },
+    ],
+    value: weighting,
+    set(v) {
+      weighting = v;
+      weightingGroup.value = v;
+      dirty = true;
+      return WEIGHTING_TEXT[v];
+    },
+  };
+  const namesGroup = {
+    label: 'Names',
+    options: [
+      { label: 'Names on', value: 'on' },
+      { label: 'Names off', value: 'off' },
+    ],
+    value: 'on',
+    set(v) {
+      namesOn = v === 'on';
+      namesGroup.value = v;
+      dirty = true;
+      return namesOn ? 'Names on: the larger structures the slice cuts are named on the picture.' : 'Names off. Name what you see yourself: start from the black lungs, the white marrow of the bones and the spine at the back, and work out from there.';
+    },
+  };
+
+  const ends = () => PLANES[planeId].ends;
+  const controls = {
+    label: 'Slice',
+    unit: '',
+    min: 0,
+    max: 1,
+    step: 0.005,
+    value: t,
+    format: (v) => `Im ${Math.round(v * (COUNT - 1)) + 1}/${COUNT}`,
+    presets: spots.map((s) => ({ label: s.label, value: 0 })),
+    groups: [planeGroup, weightingGroup, namesGroup],
+    set(v) {
+      t = v;
+      controls.value = v;
+      dirty = true;
+      const spot = spots.find((s) => Math.abs(sliceThrough(frames[planeId], s.at) - v) < 0.012);
+      if (spot) return spot.text;
+      const [from, to] = ends();
+      return `${PLANES[planeId].name} slice ${Math.round(v * (COUNT - 1)) + 1} of ${COUNT}, from the ${from} to the ${to}. ${WEIGHTING[weighting].rule}.`;
+    },
+  };
+  setPresetValues();
+  // Start on the chest, the slice most people know from pictures.
+  t = controls.presets.find((p) => p.label === 'Heart')?.value ?? t;
+  controls.value = t;
+  recut();
+  pivot.quaternion.copy(facing);
+
+  // The light box stands to the right of the body, turned to face you.
+  const SIDE = 0.82;
+  function placeLightBox(camera) {
+    lightBox.position.set(SIDE, 0, 0);
+    if (camera) lightBox.quaternion.copy(camera.quaternion);
+  }
+  placeLightBox(null);
+
+  return {
+    root,
+    fit: 'both',
+    metersPerUnit: 1,
+    frameWidth: 2,
+    detailed: true,
+    // No callout lines: they would cross the light box, and the picture names its own parts.
+    chartParts: [],
+    view: { target: [SIDE / 2, 0, 0], direction: [0, 0.12, 1] },
+    focus: [SIDE / 2, 0, 0],
+    controls,
+    slice: () => slice,
+    shown: () => ({ plane: planeId, t, weighting, names: namesOn }),
+    update(dt, env = {}) {
+      sinceCut += dt;
+      if (dirty && sinceCut > 0.06) recut();
+      placeLightBox(env.camera);
+      if (reducedMotion) pivot.quaternion.copy(facing);
+      else pivot.quaternion.slerp(facing, 1 - Math.exp(-dt * 4));
+      // The clipping plane lives in world space: carry the body's plane out through its turn.
+      pivot.updateMatrixWorld(true);
+      keepPlane.copy(keepLocal).applyMatrix4(body.matrixWorld);
+    },
+    dispose() {
+      sliceGeo.dispose();
+      edgeGeo.dispose();
+      texture.dispose();
+      bareTexture.dispose();
+      maskTexture.dispose();
+      disposeTree(root);
+      M.dispose();
+    },
+  };
+}

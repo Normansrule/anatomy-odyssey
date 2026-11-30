@@ -7,6 +7,7 @@ import { buildBoneTissue } from './boneTissue.js';
 import { buildOsteocyte } from './osteocyte.js';
 import { buildHeart } from './heart.js';
 import { buildHeartScan } from './heartScan.js';
+import { buildMriScan } from './mriScan.js';
 import { buildBlood } from './blood.js';
 import { buildRedBloodCell } from './redBloodCell.js';
 import { buildMuscle } from './muscle.js';
@@ -94,6 +95,7 @@ export const SCENES = {
   osteocyte: buildOsteocyte,
   heart: buildHeart,
   'heart-scan': buildHeartScan,
+  mri: buildMriScan,
   blood: buildBlood,
   'red-blood-cell': buildRedBloodCell,
   muscle: buildMuscle,

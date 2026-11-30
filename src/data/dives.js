@@ -132,6 +132,19 @@ export const DIVES = [
     ],
   },
   {
+    id: 'mri-scan',
+    swatch: '#6fe3ff', // menu and intro color
+    kind: 'module',
+    title: 'MRI scanner',
+    badge: 'Trainer',
+    status: 'built',
+    summary: 'Slice the whole body as an MRI scanner does. Scroll through it in three planes and switch between T1 and T2 to see which tissues light up.',
+    steps: [
+      { id: 'mri', tier: 1, scene: 'mri', title: 'MRI scan', card: 'mri', frameMeters: 1.7, focusCard: 'mri', narration: 'This is how radiologists see inside you: as a stack of thin slices. Drag the slice through the body and watch the picture change, turn the plane, and switch between T1, where fat shines, and T2, where water does.' },
+      libStep('phospholipids', { narration: 'What the scanner hears is hydrogen. Fat is packed with it, in long chains like these, and on a T1 scan it answers fastest, which is why fat and the marrow in your bones shine white.' }),
+    ],
+  },
+  {
     id: 'inflammation',
     swatch: '#f2a65a', // menu and intro color
     kind: 'module',
