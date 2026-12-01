@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.41.0
+
+- **Find it: read a scan like a radiologist.** The MRI scanner has a practice round. Press Find it and the scanner moves to a slice, hides the names and letters three or four structures on the picture, then asks for one: find the liver. Tap it on the light box, or press its letter under Answer. Right or wrong, the answer is outlined in green and every letter says what it was, then the next slice comes up. Six questions make a round, scored at the end; turning the plane or moving the slice mid-question asks about the new slice instead.
+- **Names sit inside what they name.** On every slice a structure's name now sits well inside its outline, where before a curved organ's name could land just outside it.
+
 ## 0.40.0
 
 - **An MRI scanner.** A new module, MRI scan, slices the measured body the way a scanner does. Drag through 200 slices and the body opens at that slice, the cut picture lying in its place, while a light box beside it shows the slice as a scanner prints it: the plane and the sequence with its TR and TE, the slice number and height, the side letters and a 10 cm bar.

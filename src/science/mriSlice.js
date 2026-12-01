@@ -236,7 +236,7 @@ export function hull(points) {
 /**
  * Cut the body at slice position t (0–1) of a plane. Returns paint steps in order,
  * each { tissue, how, width?, loops: [[[u, v], …], …] } in image meters, and the
- * names of the larger structures cut, each { text, at: [u, v], area }.
+ * names of the larger structures cut, each { text, at: [u, v], area, loops }.
  */
 export function sliceBody(parts, planeId, t, frame = mriFrame(parts, planeId)) {
   const plane = PLANES[planeId];
@@ -277,9 +277,16 @@ export function sliceBody(parts, planeId, t, frame = mriFrame(parts, planeId)) {
     if (!text) continue;
     for (const loop of cut.loops) {
       const area = loopArea(loop);
-      if (area > (byName.get(text)?.area ?? 0)) byName.set(text, { text, at: centroid(loop), area });
+      const was = byName.get(text);
+      const loops = [...(was?.loops ?? []), loop];
+      if (area > (was?.area ?? 0)) byName.set(text, { text, at: loop, area, loops });
+      else was.loops = loops;
     }
   }
+  // Each name sits well inside its largest outline (a curved organ's average point can fall outside it).
+  for (const n of byName.values()) n.at = interiorPoint(n.at, n.loops);
+  // The brain is named by its whole outline, so a point on the white matter between the folds counts as brain too.
+  if (byName.has('Brain') && brainPoints.length >= 3) byName.get('Brain').loops.push(hull(brainPoints));
   // The window shown: the whole body for coronal and sagittal; for an axial slice a
   // square closed in round the body at that level, as a radiographer sets the field of view.
   let view = { u: frame.u, v: frame.v };
@@ -301,4 +308,80 @@ export function sliceBody(parts, planeId, t, frame = mriFrame(parts, planeId)) {
   }
   const names = [...byName.values()].filter((n) => n.area > Math.min(8e-4, 1.2e-3 * (view.u[1] - view.u[0]) * (view.v[1] - view.v[0]))).sort((a, b) => b.area - a.area);
   return { plane: planeId, depth: d, frame, view, steps, names };
+}
+
+/**
+ * A point well inside `loop`: of a grid of points over it, the one inside the
+ * structure (counting holes from its other `loops`) farthest from any edge.
+ */
+function interiorPoint(loop, loops = [loop]) {
+  let [u0, u1, v0, v1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [u, v] of loop) {
+    u0 = Math.min(u0, u);
+    u1 = Math.max(u1, u);
+    v0 = Math.min(v0, v);
+    v1 = Math.max(v1, v);
+  }
+  let best = centroid(loop);
+  let room = -1;
+  const N = 14;
+  for (let i = 0; i <= N; i++) {
+    for (let j = 0; j <= N; j++) {
+      const p = [u0 + ((u1 - u0) * i) / N, v0 + ((v1 - v0) * j) / N];
+      if (!inside(loop, p)) continue;
+      let inHole = false;
+      let d = edgeDistance(loop, p);
+      for (const other of loops) {
+        if (other === loop) continue;
+        if (inside(other, p) && inside(loop, other[0])) inHole = true;
+        d = Math.min(d, edgeDistance(other, p));
+      }
+      if (!inHole && d > room) {
+        room = d;
+        best = p;
+      }
+    }
+  }
+  return best;
+}
+
+function edgeDistance(loop, [x, y]) {
+  let best = Infinity;
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const [ax, ay] = loop[j];
+    const [bx, by] = loop[i];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + k * dx - x, ay + k * dy - y));
+  }
+  return best;
+}
+
+function inside(loop, [x, y]) {
+  let odd = false;
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const [xi, yi] = loop[i];
+    const [xj, yj] = loop[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) odd = !odd;
+  }
+  return odd;
+}
+
+function nearEdge(loop, p, tol) {
+  return edgeDistance(loop, p) < tol;
+}
+
+/**
+ * The named structure under a point of the image ([u, v] in meters), or null.
+ * Of several that overlap (the heart inside the chest), the smallest wins; a point
+ * within `tol` meters of an outline counts, for a finger's width of slack.
+ */
+export function nameAt(slice, point, tol = 0.004) {
+  let best = null;
+  for (const n of slice.names) {
+    const hit = (n.loops ?? []).some((l) => inside(l, point) || nearEdge(l, point, tol));
+    if (hit && (!best || n.area < best.area)) best = n;
+  }
+  return best?.text ?? null;
 }

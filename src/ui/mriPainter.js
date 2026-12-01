@@ -227,3 +227,84 @@ export function paintMask(canvas, slice) {
     g.fill();
   }
 }
+
+/**
+ * Print the "Find it" practice over a printed slice: a lettered disc on each choice,
+ * and once answered the right structure outlined green (and a wrong pick red), with a
+ * question bar at the bottom left. `quiz` = { question: { target, choices }, n, total,
+ * score, answered: { picked, right } | null, done }.
+ */
+export function printQuiz(canvas, slice, quiz) {
+  const frame = slice.view ?? slice.frame;
+  const s = canvas.width / (frame.u[1] - frame.u[0]);
+  const X = (u) => (u - frame.u[0]) * s;
+  const Y = (v) => (v - frame.v[0]) * s;
+  const ctx = canvas.getContext('2d');
+  const H = canvas.height;
+  const font = (px, weight = 700) => `${weight} ${px}px Archivo, "Helvetica Neue", Arial, sans-serif`;
+  const q = quiz.question;
+  if (q && !quiz.done) {
+    const outline = (loops, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (const loop of loops ?? []) {
+        ctx.moveTo(X(loop[0][0]), Y(loop[0][1]));
+        for (const [u, v] of loop) ctx.lineTo(X(u), Y(v));
+        ctx.closePath();
+      }
+      ctx.stroke();
+    };
+    const a = quiz.answered;
+    if (a) {
+      const picked = q.choices.find((c) => c.text === a.picked) ?? slice.names.find((n) => n.text === a.picked);
+      if (!a.right && picked) outline(picked.loops, 'rgba(255,96,86,0.95)');
+      outline(q.choices.find((c) => c.text === q.target)?.loops, 'rgba(96,230,140,0.98)');
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const c of q.choices) {
+      const x = X(c.at[0]);
+      const y = Y(c.at[1]);
+      const isTarget = a && c.text === q.target;
+      ctx.fillStyle = isTarget ? 'rgba(96,230,140,0.98)' : 'rgba(255,214,90,0.96)';
+      ctx.beginPath();
+      ctx.arc(x, y, 19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(8,12,16,0.85)';
+      ctx.stroke();
+      ctx.fillStyle = '#0b0f14';
+      ctx.font = font(22, 800);
+      ctx.fillText(c.letter, x, y + 0.5);
+      if (a) {
+        // Once answered, every letter says what it was.
+        ctx.font = font(18, 700);
+        const tw = ctx.measureText(c.text).width + 12;
+        ctx.fillStyle = 'rgba(8,12,16,0.78)';
+        ctx.fillRect(x + 23, y - 14, tw, 28);
+        ctx.fillStyle = isTarget ? 'rgba(160,255,190,1)' : 'rgba(255,236,170,0.98)';
+        ctx.textAlign = 'left';
+        ctx.fillText(c.text, x + 29, y + 0.5);
+        ctx.textAlign = 'center';
+      }
+    }
+  }
+  // The question bar.
+  const line1 = quiz.done ? `${quiz.score} of ${quiz.total}` : q ? `Find the ${q.target.toLowerCase()}` : 'Move to a slice with more in it';
+  const line2 = quiz.done ? 'Round over' : `Question ${quiz.n} of ${quiz.total} · Score ${quiz.score}`;
+  ctx.font = font(30, 800);
+  const w = Math.max(ctx.measureText(line1).width, 220) + 30;
+  ctx.fillStyle = 'rgba(8,12,16,0.8)';
+  ctx.fillRect(10, H - 92, w, 80);
+  ctx.fillStyle = quiz.answered ? (quiz.answered.right ? 'rgba(96,230,140,1)' : 'rgba(255,120,110,1)') : 'rgba(255,214,90,1)';
+  ctx.fillRect(10, H - 92, 5, 80);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = 'rgba(255,240,200,1)';
+  ctx.fillText(line1, 24, H - 84);
+  ctx.font = font(17, 600);
+  ctx.fillStyle = 'rgba(200,210,220,0.9)';
+  ctx.fillText(line2, 24, H - 44);
+}

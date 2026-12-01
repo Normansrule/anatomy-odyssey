@@ -10,8 +10,9 @@
 import * as THREE from 'three/webgpu';
 import { materialBank, pick, disposeTree, COLORS } from './kit.js';
 import { bodyParts } from './bodyMeshes.js';
-import { PLANES, WEIGHTING, mriFrame, sliceBody, sliceThrough } from '../science/mriSlice.js';
-import { paintMri, printMri, paintMask, mriCanvasSize } from '../ui/mriPainter.js';
+import { PLANES, WEIGHTING, mriFrame, sliceBody, sliceThrough, nameAt } from '../science/mriSlice.js';
+import { paintMri, printMri, printQuiz, paintMask, mriCanvasSize } from '../ui/mriPainter.js';
+import { makeQuestion, verdict, LETTERS, ROUND } from '../science/mriQuiz.js';
 
 export const PLANE_TEXT = {
   axial: 'Axial slices cut straight across the body, like slices of bread, and are read as if from the feet: the patient’s right is on your left and the front is at the top.',
@@ -75,7 +76,7 @@ const TISSUE_COLOR = {
 };
 const ORGAN_COLOR = { liver: 0x8f3b2f, spleen: 0x7a2f45, kidney: 0x9a4040, stomach: 0xdc9a86, 'small-intestine': 0xe0a48c, 'large-intestine': 0xc99278, pancreas: 0xe0b27a, gallbladder: 0x6f9a52, 'urinary-system': 0xe0c070, thymus: 0xe2c0a0 };
 
-export function buildMriScan({ reducedMotion = false } = {}) {
+export function buildMriScan({ reducedMotion = false, random = Math.random } = {}) {
   const parts = bodyParts();
   const M = materialBank();
   const root = new THREE.Group();
@@ -192,11 +193,17 @@ export function buildMriScan({ reducedMotion = false } = {}) {
   }
   const keepLocal = new THREE.Plane();
 
-  function recut() {
+  function recut(ready = null) {
     dirty = false;
     sinceCut = 0;
-    slice = sliceBody(parts, planeId, t, frames[planeId]);
+    slice = ready ?? sliceBody(parts, planeId, t, frames[planeId]);
     placeSlice();
+    // Moved to another slice mid-question: ask again about what this one shows.
+    if (quiz?.reask) {
+      quiz.reask = false;
+      quiz.question = makeQuestion(slice, random, quiz.asked);
+      quiz.answered = null;
+    }
     if (!canvas) return;
     const size = mriCanvasSize(slice.view, 720);
     if (canvas.width !== size.width || canvas.height !== size.height) {
@@ -212,9 +219,10 @@ export function buildMriScan({ reducedMotion = false } = {}) {
     }
     paintMask(maskCanvas, slice);
     maskTexture.needsUpdate = true;
-    const series = { weighting, names: namesOn, index: Math.round(t * (COUNT - 1)) + 1, count: COUNT };
+    const series = { weighting, names: namesOn && !quiz, index: Math.round(t * (COUNT - 1)) + 1, count: COUNT };
     paintMri(bare, slice, { ...series, scratch, overlay: false });
     printMri(canvas, bare, slice, series);
+    if (quiz) printQuiz(canvas, slice, quiz);
     texture.needsUpdate = true;
     bareTexture.needsUpdate = true;
     const aspect = canvas.width / canvas.height;
@@ -241,6 +249,7 @@ export function buildMriScan({ reducedMotion = false } = {}) {
       facing.copy(FACING[v]);
       setPresetValues();
       dirty = true;
+      if (quiz && !quiz.done && !quiz.answered) quiz.reask = true;
       return PLANE_TEXT[v];
     },
   };
@@ -273,6 +282,88 @@ export function buildMriScan({ reducedMotion = false } = {}) {
     },
   };
 
+  // "Find it": a round of questions on slices the scanner picks, names hidden.
+  let quiz = null;
+  const ask = () => `Question ${quiz.n} of ${quiz.total}: which letter is the ${quiz.question.target.toLowerCase()}? Tap it on the picture, or press its letter under Answer.`;
+  function nextQuestion() {
+    quiz.n += 1;
+    quiz.answered = null;
+    quiz.wait = 0;
+    // Pick a landmark at random (any but the last), near its slice, until it shows enough to ask about.
+    for (let tries = 0; tries < 24; tries++) {
+      const spot = spots[Math.floor(random() * spots.length)];
+      if (spots.length > 1 && spot.label === quiz.lastSpot) continue;
+      const at = Math.min(1, Math.max(0, sliceThrough(frames[planeId], spot.at) + (random() - 0.5) * 0.03));
+      const cut = sliceBody(parts, planeId, at, frames[planeId]);
+      const question = makeQuestion(cut, random, quiz.asked);
+      if (!question) continue;
+      quiz.lastSpot = spot.label;
+      quiz.question = question;
+      quiz.asked.push(question.target);
+      t = at;
+      controls.value = at;
+      recut(cut);
+      controls.readout = ask();
+      return controls.readout;
+    }
+    quiz.question = null;
+    dirty = true;
+    controls.readout = 'Nothing to ask about on this plane. Try another plane.';
+    return controls.readout;
+  }
+  function startRound() {
+    quiz = { n: 0, total: ROUND, score: 0, asked: [], question: null, answered: null, wait: 0, done: false, reask: false, lastSpot: null };
+    return nextQuestion();
+  }
+  /** Answer the open question with a structure's name (from a tap) or a letter (from a button). */
+  function answer(pickedName) {
+    if (!quiz || quiz.done || quiz.answered || !quiz.question) return null;
+    const q = quiz.question;
+    if (!pickedName) return (controls.readout = 'Not on anything named. Tap inside one of the lettered structures.');
+    const right = pickedName === q.target;
+    if (right) quiz.score += 1;
+    quiz.answered = { picked: pickedName, right };
+    quiz.wait = 2.4;
+    dirty = true;
+    sinceCut = 1;
+    const letter = q.choices.find((c) => c.text === q.target)?.letter;
+    controls.readout = right ? `Right: that is the ${q.target.toLowerCase()}.` : `Not quite: that is the ${pickedName.toLowerCase()}. The ${q.target.toLowerCase()} is ${letter}, outlined in green.`;
+    return controls.readout;
+  }
+  const practiceGroup = {
+    label: 'Practice',
+    options: [
+      { label: 'Explore', value: 'explore' },
+      { label: 'Find it', value: 'find' },
+    ],
+    value: 'explore',
+    set(v) {
+      practiceGroup.value = v;
+      if (v === 'find') return startRound();
+      quiz = null;
+      dirty = true;
+      return 'Explore: move through the slices with the names on, or turn them off and name what you see yourself.';
+    },
+  };
+  const answerGroup = {
+    label: 'Answer',
+    options: LETTERS.map((l, i) => ({
+      label: l,
+      value: l,
+      get hidden() {
+        return !quiz?.question || i >= quiz.question.choices.length;
+      },
+    })),
+    value: null,
+    get hidden() {
+      return !quiz || quiz.done || !quiz.question || Boolean(quiz.answered);
+    },
+    set(l) {
+      const choice = quiz?.question?.choices.find((c) => c.letter === l);
+      return answer(choice?.text ?? null) ?? controls.readout ?? '';
+    },
+  };
+
   const ends = () => PLANES[planeId].ends;
   const controls = {
     label: 'Slice',
@@ -283,11 +374,16 @@ export function buildMriScan({ reducedMotion = false } = {}) {
     value: t,
     format: (v) => `Im ${Math.round(v * (COUNT - 1)) + 1}/${COUNT}`,
     presets: spots.map((s) => ({ label: s.label, value: 0 })),
-    groups: [planeGroup, weightingGroup, namesGroup],
+    groups: [planeGroup, weightingGroup, namesGroup, practiceGroup, answerGroup],
     set(v) {
+      const moved = v !== t;
       t = v;
       controls.value = v;
       dirty = true;
+      if (quiz && !quiz.done && !quiz.answered && moved) {
+        quiz.reask = true;
+        return 'A new slice, so a new question: find the structure named at the bottom of the picture.';
+      }
       const spot = spots.find((s) => Math.abs(sliceThrough(frames[planeId], s.at) - v) < 0.012);
       if (spot) return spot.text;
       const [from, to] = ends();
@@ -322,8 +418,30 @@ export function buildMriScan({ reducedMotion = false } = {}) {
     controls,
     slice: () => slice,
     shown: () => ({ plane: planeId, t, weighting, names: namesOn }),
+    quiz: () => quiz,
+    /** A tap on the light box answers the open question; anything else opens its card as usual. */
+    tap(hit) {
+      if (hit?.object !== screen || !quiz || quiz.done || quiz.answered || !quiz.question) return false;
+      const p = screen.worldToLocal(hit.point.clone());
+      const view = slice.view;
+      const u = view.u[0] + (p.x + 0.5) * (view.u[1] - view.u[0]);
+      const v = view.v[0] + (0.5 - p.y) * (view.v[1] - view.v[0]);
+      answer(nameAt(slice, [u, v], 0.006));
+      return true;
+    },
     update(dt, env = {}) {
       sinceCut += dt;
+      if (quiz?.answered && quiz.wait > 0) {
+        quiz.wait -= dt;
+        if (quiz.wait <= 0) {
+          if (quiz.n < quiz.total) nextQuestion();
+          else {
+            quiz.done = true;
+            dirty = true;
+            controls.readout = `Round over: ${quiz.score} of ${quiz.total}. ${verdict(quiz.score, quiz.total)} Press Find it for another round.`;
+          }
+        }
+      }
       if (dirty && sinceCut > 0.06) recut();
       placeLightBox(env.camera);
       if (reducedMotion) pivot.quaternion.copy(facing);

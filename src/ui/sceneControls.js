@@ -5,7 +5,8 @@
 // controls = { label, unit, min, max, step, value, format?(v), presets[],
 //              set(v) → readout, playing?, readout?, groups? }
 // Each of `groups` is a row of toggle buttons: { label, options: [{ label, value }],
-// value, set(v) → readout }; the pressed button is the one matching `value`.
+// value, set(v) → readout, hidden? }; the pressed button is the one matching `value`.
+// A group or option whose `hidden` is true (it may be a getter) is not shown.
 // Scenes that animate on their own keep `value` and `readout` current;
 // the panel polls them every frame through sync().
 import { el, clear } from './dom.js';
@@ -34,7 +35,12 @@ export function createSceneControls({ panel, label, value, range, presets, reado
   });
 
   function updateGroups() {
-    for (const { group, option, button } of groupButtons) button.setAttribute('aria-pressed', String(group.value === option.value));
+    for (const { group, option, button, row } of groupButtons) {
+      button.setAttribute('aria-pressed', String(group.value === option.value));
+      // A group or an option can come and go with the scene's state (a quiz's answer letters).
+      button.hidden = Boolean(option.hidden);
+      row.hidden = Boolean(group.hidden);
+    }
   }
 
   function updatePlay() {
@@ -96,7 +102,7 @@ export function createSceneControls({ panel, label, value, range, presets, reado
               updateGroups();
             },
           });
-          groupButtons.push({ group, option, button });
+          groupButtons.push({ group, option, button, row });
           row.append(button);
         }
         presets.append(row);

@@ -1190,6 +1190,11 @@ async function main() {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
     down = null;
     const hit = engine.pickAt(ndcOf(e));
+    // A scene can take a tap for itself (the MRI scanner's Find it answers by a tap on the picture).
+    if (hit && engine.current?.built.tap?.(hit)) {
+      sound.tick();
+      return;
+    }
     if (hit) {
       sound.pop();
       openCard(hit.cardId, { focus: false });

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three/webgpu';
 import { loadBodyParts } from '../src/scenes/bodyMeshes.js';
-import { PLANES, SIGNAL, mriRole, mriFrame, sliceBody, sliceThrough, sliceAt, hull } from '../src/science/mriSlice.js';
+import { PLANES, SIGNAL, mriRole, mriFrame, sliceBody, sliceThrough, sliceAt, hull, nameAt } from '../src/science/mriSlice.js';
+import { makeQuestion, verdict, ROUND } from '../src/science/mriQuiz.js';
 import { buildMriScan } from '../src/scenes/mriScan.js';
 
 const bytes = readFileSync(new URL('../assets/anatomy/body.glb', import.meta.url));
@@ -90,7 +91,7 @@ describe('slicing the measured body', async () => {
     const built = buildMriScan({ reducedMotion: true });
     expect(built.detailed).toBe(true);
     const c = built.controls;
-    expect(c.groups.map((g) => g.label)).toEqual(['Plane', 'Weighting', 'Names']);
+    expect(c.groups.map((g) => g.label)).toEqual(['Plane', 'Weighting', 'Names', 'Practice', 'Answer']);
     const heart = c.presets.find((p) => p.label === 'Heart');
     // It opens on the heart.
     expect(c.value).toBeCloseTo(heart.value, 6);
@@ -106,4 +107,80 @@ describe('slicing the measured body', async () => {
     expect(built.shown()).toMatchObject({ plane: 'coronal', weighting: 'T2', names: true });
     built.dispose();
   });
+
+  it('knows which structure lies under a point of the picture', () => {
+    const s = sliceBody(parts, 'axial', sliceThrough(axial, [heartAt.x, heartAt.y, heartAt.z]), axial);
+    const heart = s.names.find((n) => n.text === 'Heart');
+    expect(nameAt(s, heart.at)).toBe('Heart');
+    // Far outside the body is nothing.
+    expect(nameAt(s, [s.view.u[0] + 0.001, s.view.v[0] + 0.001])).toBeNull();
+    // The brain counts on its white matter too, not just on the folds.
+    const head = sliceBody(parts, 'axial', sliceThrough(axial, [0, 1.52, 0]), axial);
+    const brain = head.names.find((n) => n.text === 'Brain');
+    const h = brain.loops.at(-1);
+    const mid = [h.reduce((a, p) => a + p[0], 0) / h.length, h.reduce((a, p) => a + p[1], 0) / h.length];
+    expect(nameAt(head, mid)).toBe('Brain');
+  });
+
+  it('asks about three or four lettered structures, and says how a round went', () => {
+    const f = mriFrame(parts, 'coronal');
+    const s = sliceBody(parts, 'coronal', sliceThrough(f, [heartAt.x, heartAt.y, heartAt.z]), f);
+    let k = 0;
+    const rand = () => [0.1, 0.7, 0.3, 0.9, 0.5][k++ % 5];
+    const q = makeQuestion(s, rand, []);
+    expect(q.choices.length).toBeGreaterThanOrEqual(3);
+    expect(q.choices.map((c) => c.letter)).toEqual(['A', 'B', 'C', 'D'].slice(0, q.choices.length));
+    expect(q.choices.map((c) => c.text)).toContain(q.target);
+    // The letters stand apart on the picture.
+    for (const a of q.choices) for (const b of q.choices) if (a !== b) expect(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1])).toBeGreaterThanOrEqual(0.04);
+    // Something already asked is skipped while there is something new.
+    const again = makeQuestion(s, rand, q.choices.slice(1).map((c) => c.text));
+    expect(again.choices.length === 1 || !q.choices.slice(1).some((c) => c.text === again.target) || again.choices.every((c) => q.choices.slice(1).some((d) => d.text === c.text))).toBe(true);
+    expect(makeQuestion({ names: s.names.slice(0, 2) }, rand)).toBeNull();
+    expect(verdict(ROUND)).toMatch(/radiologist/);
+    expect(verdict(0)).toMatch(/practice/);
+  });
+
+  it('plays a round of Find it: letters or a tap answer, and six questions make a round', () => {
+    let k = 0;
+    const built = buildMriScan({ reducedMotion: true, random: () => ((k++ * 0.618) % 1) });
+    const c = built.controls;
+    const practice = c.groups.find((g) => g.label === 'Practice');
+    const answers = c.groups.find((g) => g.label === 'Answer');
+    expect(answers.hidden).toBe(true);
+    expect(practice.set('find')).toMatch(/Question 1 of 6: which letter is the/);
+    const quiz = built.quiz();
+    expect(answers.hidden).toBe(false);
+    // A letter answers the first question rightly.
+    const right = quiz.question.choices.find((x) => x.text === quiz.question.target);
+    expect(answers.set(right.letter)).toMatch(/^Right/);
+    expect(quiz.score).toBe(1);
+    expect(answers.hidden).toBe(true);
+    built.update(3, {});
+    expect(quiz.n).toBe(2);
+    // A tap on the light box, on a wrong structure, answers the second.
+    let screen = null;
+    built.root.traverse((o) => { if (o.userData.label === 'The MRI slice on the light box') screen = o; });
+    built.root.updateMatrixWorld(true);
+    const wrong = quiz.question.choices.find((x) => x.text !== quiz.question.target);
+    const view = built.slice().view;
+    const local = new Vector3((wrong.at[0] - view.u[0]) / (view.u[1] - view.u[0]) - 0.5, 0.5 - (wrong.at[1] - view.v[0]) / (view.v[1] - view.v[0]), 0);
+    expect(built.tap({ object: screen, point: screen.localToWorld(local) })).toBe(true);
+    expect(quiz.answered.right).toBe(nameAt(built.slice(), wrong.at, 0.006) === quiz.question.target);
+    // Off the picture, a tap is not taken (the card opens as usual).
+    expect(built.tap({ object: built.root, point: new Vector3() })).toBe(false);
+    for (let i = 0; i < 10 && !quiz.done; i++) {
+      built.update(3, {});
+      if (quiz.done) break;
+      answers.set(quiz.question.choices.find((x) => x.text === quiz.question.target).letter);
+    }
+    built.update(3, {});
+    expect(quiz.done).toBe(true);
+    expect(quiz.n).toBe(ROUND);
+    expect(c.readout).toMatch(/Round over: \d of 6/);
+    expect(practice.set('explore')).toMatch(/Explore/);
+    expect(built.quiz()).toBeNull();
+    built.dispose();
+  });
 });
+
