@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.42.0
+
+- **The heart beats on the scanner.** A third weighting, Cine, shows the MRI that cardiologists use to watch a heart work: a fast bright-blood scan timed from the ECG and played as a film. Blood shines white and the heart wall is dark, so on the heart's slice you watch the chambers empty as the wall thickens and squeezes, then fill again, at a resting 64 beats a minute. An ECG runs across the top of the picture with a cursor at this moment of the beat, and says whether the heart is squeezing or filling. The small vessels in the lungs light up too, as they do on a real cine. With reduced motion the film holds still on the relaxed, full heart.
+
 ## 0.41.0
 
 - **Find it: read a scan like a radiologist.** The MRI scanner has a practice round. Press Find it and the scanner moves to a slice, hides the names and letters three or four structures on the picture, then asks for one: find the liver. Tap it on the light box, or press its letter under Answer. Right or wrong, the answer is outlined in green and every letter says what it was, then the next slice comes up. Six questions make a round, scored at the end; turning the plane or moving the slice mid-question asks about the new slice instead.

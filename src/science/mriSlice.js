@@ -30,37 +30,40 @@ export const PLANES = {
 
 /** How each tissue answers, 0 black to 1 white, on the two standard weightings. */
 export const SIGNAL = {
-  fat: { T1: 0.95, T2: 0.8 },
-  csf: { T1: 0.1, T2: 0.97 }, // the clear fluid round the brain and spinal cord
-  muscle: { T1: 0.36, T2: 0.24 },
-  tendon: { T1: 0.04, T2: 0.04 },
-  marrow: { T1: 0.82, T2: 0.58 },
-  cortex: { T1: 0.03, T2: 0.03 }, // a bone's hard shell, and tooth enamel
-  flow: { T1: 0.04, T2: 0.05 }, // flowing blood: the flow void
-  myocardium: { T1: 0.4, T2: 0.3 },
-  lung: { T1: 0.04, T2: 0.06 },
-  air: { T1: 0, T2: 0 },
-  grey: { T1: 0.42, T2: 0.6 },
-  white: { T1: 0.6, T2: 0.4 },
-  vitreous: { T1: 0.1, T2: 0.95 }, // the clear jelly of the eye
-  disc: { T1: 0.36, T2: 0.78 },
-  cartilage: { T1: 0.3, T2: 0.42 },
-  liver: { T1: 0.56, T2: 0.27 },
-  spleen: { T1: 0.4, T2: 0.62 },
-  kidney: { T1: 0.46, T2: 0.66 },
-  pancreas: { T1: 0.58, T2: 0.36 },
-  gut: { T1: 0.4, T2: 0.46 },
-  urine: { T1: 0.08, T2: 0.98 },
-  bile: { T1: 0.14, T2: 0.95 },
-  gland: { T1: 0.46, T2: 0.52 },
-  thymus: { T1: 0.7, T2: 0.6 },
-  skin: { T1: 0.5, T2: 0.42 },
+  fat: { T1: 0.95, T2: 0.8, cine: 0.9 },
+  csf: { T1: 0.1, T2: 0.97, cine: 0.82 }, // the clear fluid round the brain and spinal cord
+  muscle: { T1: 0.36, T2: 0.24, cine: 0.24 },
+  tendon: { T1: 0.04, T2: 0.04, cine: 0.04 },
+  marrow: { T1: 0.82, T2: 0.58, cine: 0.78 },
+  cortex: { T1: 0.03, T2: 0.03, cine: 0.03 }, // a bone's hard shell, and tooth enamel
+  flow: { T1: 0.04, T2: 0.05, cine: 0.96 }, // flowing blood: the flow void
+  myocardium: { T1: 0.4, T2: 0.3, cine: 0.22 },
+  lung: { T1: 0.04, T2: 0.06, cine: 0.05 },
+  air: { T1: 0, T2: 0, cine: 0 },
+  grey: { T1: 0.42, T2: 0.6, cine: 0.5 },
+  white: { T1: 0.6, T2: 0.4, cine: 0.42 },
+  vitreous: { T1: 0.1, T2: 0.95, cine: 0.85 }, // the clear jelly of the eye
+  disc: { T1: 0.36, T2: 0.78, cine: 0.6 },
+  cartilage: { T1: 0.3, T2: 0.42, cine: 0.38 },
+  liver: { T1: 0.56, T2: 0.27, cine: 0.3 },
+  spleen: { T1: 0.4, T2: 0.62, cine: 0.45 },
+  kidney: { T1: 0.46, T2: 0.66, cine: 0.5 },
+  pancreas: { T1: 0.58, T2: 0.36, cine: 0.38 },
+  gut: { T1: 0.4, T2: 0.46, cine: 0.42 },
+  urine: { T1: 0.08, T2: 0.98, cine: 0.88 },
+  bile: { T1: 0.14, T2: 0.95, cine: 0.85 },
+  gland: { T1: 0.46, T2: 0.52, cine: 0.45 },
+  thymus: { T1: 0.7, T2: 0.6, cine: 0.62 },
+  skin: { T1: 0.5, T2: 0.42, cine: 0.42 },
 };
 
 /** The scanner settings printed on each image, as a scanner prints them. */
 export const WEIGHTING = {
   T1: { name: 'T1-weighted', sequence: 'SE', tr: 520, te: 14, rule: 'Fat bright, water dark' },
   T2: { name: 'T2-weighted', sequence: 'FSE', tr: 4200, te: 102, rule: 'Water bright too' },
+  // Cine: a fast "bright blood" sequence (balanced SSFP), one picture per moment of the
+  // beat, timed from the ECG, so the heart plays as a film. Blood shines, the wall is dark.
+  cine: { name: 'Cine', sequence: 'bSSFP', tr: 3.4, te: 1.7, rule: 'Blood bright, the heart beating' },
 };
 
 const ORGANS = { liver: 'liver', spleen: 'spleen', kidney: 'kidney', pancreas: 'pancreas', gallbladder: 'bile', 'adrenal-gland': 'gland', thymus: 'thymus' };
@@ -268,7 +271,7 @@ export function sliceBody(parts, planeId, t, frame = mriFrame(parts, planeId)) {
       steps.push({ tissue: 'csf', how: 'solid', loops: grown(1.045) }, { tissue: 'white', how: 'solid', loops: grown(0.97) });
       fluidLaid = true;
     }
-    for (const p of cut.role.paint) steps.push({ ...p, loops: cut.loops });
+    for (const p of cut.role.paint) steps.push({ ...p, card: cut.part.extras.card, loops: cut.loops });
   }
   // Names: one per structure, at the middle of its largest outline, if it is big enough to read.
   const byName = new Map();
@@ -384,4 +387,40 @@ export function nameAt(slice, point, tol = 0.004) {
     if (hit && (!best || n.area < best.area)) best = n;
   }
   return best?.text ?? null;
+}
+
+/**
+ * How hard the ventricles squeeze at `phase` (0 to 1 through the beat, as ecgTrace):
+ * 0 relaxed and full, 1 at the end of systole. They start just after the QRS spike,
+ * are emptiest at the end of the T wave, and fill again through diastole.
+ */
+export function cineSqueeze(phase) {
+  const p = ((phase % 1) + 1) % 1;
+  const ease = (x) => x * x * (3 - 2 * x);
+  if (p < 0.15 || p > 0.6) return 0;
+  return p < 0.38 ? ease((p - 0.15) / 0.23) : 1 - ease((p - 0.38) / 0.22);
+}
+
+/**
+ * The slice at a moment of the beat: the heart's outline draws in a little and
+ * its chambers shrink round their own middles, so the wall thickens as it squeezes,
+ * as a cine MRI shows. `squeeze` 0–1 (cineSqueeze). Other structures are untouched.
+ */
+export function beatSlice(slice, squeeze) {
+  if (!squeeze) return slice;
+  const scaleLoop = (loop, [cu, cv], k) => loop.map(([u, v]) => [cu + (u - cu) * k, cv + (v - cv) * k]);
+  const heartLoops = slice.steps.filter((st) => st.card === 'heart').flatMap((st) => st.loops);
+  if (!heartLoops.length) return slice;
+  const all = heartLoops.flat();
+  const mid = [all.reduce((a, p) => a + p[0], 0) / all.length, all.reduce((a, p) => a + p[1], 0) / all.length];
+  const steps = slice.steps.map((st) => {
+    if (st.card !== 'heart') return st;
+    const loops = st.loops.map((loop) => {
+      // A loop inside another of the same step is a chamber: it shrinks hard, round its own middle.
+      const chamber = st.loops.some((other) => other !== loop && inside(other, loop[0]));
+      return chamber ? scaleLoop(loop, centroid(loop), 1 - 0.3 * squeeze) : scaleLoop(loop, mid, 1 - 0.06 * squeeze);
+    });
+    return { ...st, loops };
+  });
+  return { ...slice, steps };
 }

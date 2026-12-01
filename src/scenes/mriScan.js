@@ -10,7 +10,7 @@
 import * as THREE from 'three/webgpu';
 import { materialBank, pick, disposeTree, COLORS } from './kit.js';
 import { bodyParts } from './bodyMeshes.js';
-import { PLANES, WEIGHTING, mriFrame, sliceBody, sliceThrough, nameAt } from '../science/mriSlice.js';
+import { PLANES, WEIGHTING, mriFrame, sliceBody, sliceThrough, nameAt, beatSlice, cineSqueeze } from '../science/mriSlice.js';
 import { paintMri, printMri, printQuiz, paintMask, mriCanvasSize } from '../ui/mriPainter.js';
 import { makeQuestion, verdict, LETTERS, ROUND } from '../science/mriQuiz.js';
 
@@ -22,6 +22,7 @@ export const PLANE_TEXT = {
 
 export const WEIGHTING_TEXT = {
   T1: 'T1-weighted: fat is bright and water is dark. It shows anatomy crisply, so the fatty marrow in each bone shines and the fluid round the brain is black.',
+  cine: 'Cine: a fast bright-blood scan, timed from the ECG, one picture for each moment of the beat, played as a film. Blood shines white and the heart wall is dark, so you watch the chambers empty as the wall thickens and squeezes, then fill again. Doctors measure how much blood each beat pumps out this way. Move to the Heart to see it best.',
   T2: 'T2-weighted: water is bright too. Fluid, the brain’s clear fluid, urine in the bladder, the jelly of the eye, lights up, which is why T2 is where swelling and many diseases show.',
 };
 
@@ -193,10 +194,12 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
   }
   const keepLocal = new THREE.Plane();
 
+  let sinceMask = true; // the mask follows the skin, which does not beat: drawn once per slice
   function recut(ready = null) {
     dirty = false;
     sinceCut = 0;
     slice = ready ?? sliceBody(parts, planeId, t, frames[planeId]);
+    sinceMask = true;
     placeSlice();
     // Moved to another slice mid-question: ask again about what this one shows.
     if (quiz?.reask) {
@@ -204,8 +207,19 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       quiz.question = makeQuestion(slice, random, quiz.asked);
       quiz.answered = null;
     }
+    paint();
+  }
+
+  // The beat, for cine: a resting heart rate, one frame of the film about every 70 ms.
+  const BPM = 64;
+  let phase = 0.8; // still pictures (and reduced motion) show the heart relaxed and full
+  let sincePaint = 0;
+  function paint() {
+    sincePaint = 0;
     if (!canvas) return;
-    const size = mriCanvasSize(slice.view, 720);
+    const cine = weighting === 'cine';
+    // A cine picture is coarser (fast, so fewer pixels), which also keeps the film smooth here.
+    const size = mriCanvasSize(slice.view, cine ? 480 : 720);
     if (canvas.width !== size.width || canvas.height !== size.height) {
       canvas.width = size.width;
       canvas.height = size.height;
@@ -213,15 +227,20 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       bare.height = size.height;
       maskCanvas.width = size.width;
       maskCanvas.height = size.height;
+      sinceMask = true;
       texture.dispose(); // a new size needs a new texture on the GPU
       bareTexture.dispose();
       maskTexture.dispose();
     }
-    paintMask(maskCanvas, slice);
-    maskTexture.needsUpdate = true;
-    const series = { weighting, names: namesOn && !quiz, index: Math.round(t * (COUNT - 1)) + 1, count: COUNT };
-    paintMri(bare, slice, { ...series, scratch, overlay: false });
-    printMri(canvas, bare, slice, series);
+    if (sinceMask) {
+      paintMask(maskCanvas, slice);
+      maskTexture.needsUpdate = true;
+      sinceMask = false;
+    }
+    const series = { weighting, names: namesOn && !quiz, index: Math.round(t * (COUNT - 1)) + 1, count: COUNT, beat: cine ? { phase, bpm: BPM } : null };
+    const now = cine ? beatSlice(slice, cineSqueeze(phase)) : slice;
+    paintMri(bare, now, { ...series, scratch, overlay: false });
+    printMri(canvas, bare, now, series);
     if (quiz) printQuiz(canvas, slice, quiz);
     texture.needsUpdate = true;
     bareTexture.needsUpdate = true;
@@ -258,6 +277,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
     options: [
       { label: 'T1', value: 'T1' },
       { label: 'T2', value: 'T2' },
+      { label: 'Cine', value: 'cine' },
     ],
     value: weighting,
     set(v) {
@@ -418,6 +438,12 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
     controls,
     slice: () => slice,
     shown: () => ({ plane: planeId, t, weighting, names: namesOn }),
+    beat: () => ({ phase, squeeze: weighting === 'cine' ? cineSqueeze(phase) : 0 }),
+    /** Move the cine film to a moment of the beat (0–1), as a cardiologist steps through the frames. */
+    seek(p) {
+      phase = ((p % 1) + 1) % 1;
+      if (slice) paint();
+    },
     quiz: () => quiz,
     /** A tap on the light box answers the open question; anything else opens its card as usual. */
     tap(hit) {
@@ -443,6 +469,11 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
         }
       }
       if (dirty && sinceCut > 0.06) recut();
+      else if (weighting === 'cine' && !reducedMotion) {
+        phase = (phase + (dt * BPM) / 60) % 1;
+        sincePaint += dt;
+        if (sincePaint > 0.07) paint();
+      }
       placeLightBox(env.camera);
       if (reducedMotion) pivot.quaternion.copy(facing);
       else pivot.quaternion.slerp(facing, 1 - Math.exp(-dt * 4));

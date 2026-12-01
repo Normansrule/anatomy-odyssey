@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three/webgpu';
 import { loadBodyParts } from '../src/scenes/bodyMeshes.js';
-import { PLANES, SIGNAL, mriRole, mriFrame, sliceBody, sliceThrough, sliceAt, hull, nameAt } from '../src/science/mriSlice.js';
+import { PLANES, SIGNAL, WEIGHTING, mriRole, mriFrame, sliceBody, sliceThrough, sliceAt, hull, nameAt, cineSqueeze, beatSlice } from '../src/science/mriSlice.js';
 import { makeQuestion, verdict, ROUND } from '../src/science/mriQuiz.js';
 import { buildMriScan } from '../src/scenes/mriScan.js';
 
@@ -20,6 +20,17 @@ describe('what each tissue shows as', () => {
     for (const t of ['flow', 'air', 'cortex']) for (const w of ['T1', 'T2']) expect(SIGNAL[t][w]).toBeLessThan(0.06);
     // Marrow shines on T1, inside its black shell.
     expect(SIGNAL.marrow.T1).toBeGreaterThan(0.7);
+  });
+
+  it('cine makes blood bright and the wall dark, and squeezes in systole', () => {
+    for (const t of Object.keys(SIGNAL)) expect(SIGNAL[t].cine, t).toBeTypeOf('number');
+    expect(SIGNAL.flow.cine).toBeGreaterThan(SIGNAL.myocardium.cine + 0.5);
+    expect(WEIGHTING.cine.sequence).toBe('bSSFP');
+    // Relaxed before the QRS spike and in late diastole, hardest at the end of the T wave.
+    expect(cineSqueeze(0.05)).toBe(0);
+    expect(cineSqueeze(0.8)).toBe(0);
+    expect(cineSqueeze(0.38)).toBeCloseTo(1, 6);
+    expect(cineSqueeze(0.25)).toBeGreaterThan(0.2);
   });
 
   it('sorts each part into its tissue, and paints what lies inside later', () => {
@@ -181,6 +192,36 @@ describe('slicing the measured body', async () => {
     expect(practice.set('explore')).toMatch(/Explore/);
     expect(built.quiz()).toBeNull();
     built.dispose();
+  });
+
+  it('beats the heart on a cine slice: its chambers shrink, everything else holds still', () => {
+    const s = sliceBody(parts, 'axial', sliceThrough(axial, [heartAt.x, heartAt.y, heartAt.z]), axial);
+    expect(beatSlice(s, 0)).toBe(s);
+    const b = beatSlice(s, 1);
+    const area = (loops) => loops.reduce((a, l) => a + Math.abs(l.reduce((t, p, i) => { const q = l[(i + 1) % l.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2, 0);
+    const heartSteps = (x) => x.steps.filter((st) => st.card === 'heart');
+    expect(heartSteps(s).length).toBeGreaterThan(0);
+    expect(area(heartSteps(b).flatMap((st) => st.loops))).toBeLessThan(area(heartSteps(s).flatMap((st) => st.loops)));
+    const spine = (x) => x.steps.find((st) => st.card === 'vertebral-column');
+    expect(spine(b).loops).toBe(spine(s).loops);
+  });
+
+  it('plays the cine film: the beat moves on, unless motion is reduced', () => {
+    const moving = buildMriScan({});
+    moving.controls.groups[1].set('cine');
+    moving.update(0.1, {});
+    const p0 = moving.beat().phase;
+    moving.update(0.2, {});
+    expect(moving.beat().phase).not.toBeCloseTo(p0, 3);
+    expect(moving.shown().weighting).toBe('cine');
+    moving.dispose();
+    const still = buildMriScan({ reducedMotion: true });
+    still.controls.groups[1].set('cine');
+    still.update(0.1, {});
+    const q0 = still.beat().phase;
+    still.update(0.5, {});
+    expect(still.beat().phase).toBe(q0);
+    still.dispose();
   });
 });
 

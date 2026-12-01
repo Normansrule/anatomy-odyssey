@@ -3,7 +3,8 @@
 // about a millimeter across), the faint grain every MR image carries, the
 // brighter rim near the receiver coils, and the scanner's own printing: the
 // settings, the slice position, the side letters and a 10 cm bar.
-import { SIGNAL, WEIGHTING, PLANES } from '../science/mriSlice.js';
+import { SIGNAL, WEIGHTING, PLANES, cineSqueeze } from '../science/mriSlice.js';
+import { ecgTrace } from '../science/scanSlice.js';
 
 /** Canvas size for a window ({ u, v } in meters): the long side `long` pixels, the short side to match. */
 export function mriCanvasSize(frame, long = 720) {
@@ -34,7 +35,7 @@ function noise(seed) {
  * Paint `slice` on `canvas` (sized by mriCanvasSize) with weighting 'T1' or 'T2'.
  * `names` prints the labels; `index` and `count` number the slice as a series does.
  */
-export function paintMri(canvas, slice, { weighting = 'T1', names = true, index = 1, count = 1, scratch, overlay = true } = {}) {
+export function paintMri(canvas, slice, { weighting = 'T1', names = true, index = 1, count = 1, scratch, overlay = true, beat = null } = {}) {
   const frame = slice.view ?? slice.frame;
   const W = canvas.width;
   const H = canvas.height;
@@ -122,22 +123,22 @@ export function paintMri(canvas, slice, { weighting = 'T1', names = true, index 
     }
   }
   ctx.putImageData(img, 0, 0);
-  if (overlay) printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y });
+  if (overlay) printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y, beat });
 }
 
 /**
  * Copy a picture painted with `overlay: false` from `from` onto `canvas` and print
  * the scanner's text over it, so one costly paint serves both a bare and a printed copy.
  */
-export function printMri(canvas, from, slice, { weighting = 'T1', names = true, index = 1, count = 1 } = {}) {
+export function printMri(canvas, from, slice, { weighting = 'T1', names = true, index = 1, count = 1, beat = null } = {}) {
   const frame = slice.view ?? slice.frame;
   const s = canvas.width / (frame.u[1] - frame.u[0]);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(from, 0, 0);
-  printOverlay(ctx, slice, { weighting, names, index, count, s, X: (u) => (u - frame.u[0]) * s, Y: (v) => (v - frame.v[0]) * s });
+  printOverlay(ctx, slice, { weighting, names, index, count, s, X: (u) => (u - frame.u[0]) * s, Y: (v) => (v - frame.v[0]) * s, beat });
 }
 
-function printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y }) {
+function printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y, beat }) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   const plane = PLANES[slice.plane];
@@ -151,6 +152,7 @@ function printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y }) {
   ctx.font = font(12, 500);
   ctx.fillStyle = 'rgba(200,210,220,0.8)';
   ctx.fillText(`${w.sequence}  TR ${w.tr}  TE ${w.te}`, 12, 30);
+  if (beat) printEcg(ctx, beat);
   ctx.textAlign = 'right';
   ctx.fillText(`Im ${index}/${count}`, W - 12, 12);
   ctx.fillText(`${slice.plane === 'axial' ? 'Height' : slice.plane === 'coronal' ? 'Depth' : 'Side'} ${(slice.depth * 100).toFixed(1)} cm`, W - 12, 30);
@@ -307,4 +309,37 @@ export function printQuiz(canvas, slice, quiz) {
   ctx.font = font(17, 600);
   ctx.fillStyle = 'rgba(200,210,220,0.9)';
   ctx.fillText(line2, 24, H - 44);
+}
+
+/**
+ * The ECG a cine scan is timed from: one beat of trace across the top left, a bright
+ * cursor at this moment of the beat, the heart rate and whether the heart is squeezing.
+ * `beat` = { phase (0–1), bpm }.
+ */
+function printEcg(ctx, { phase, bpm }) {
+  const x0 = 12;
+  const w = Math.min(230, ctx.canvas.width * 0.36);
+  const top = 50;
+  const mid = top + 24;
+  ctx.save();
+  ctx.lineWidth = 1.6;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(110,240,150,0.9)';
+  ctx.beginPath();
+  for (let i = 0; i <= w; i++) {
+    const y = mid - ecgTrace(i / w) * 20;
+    if (i) ctx.lineTo(x0 + i, y);
+    else ctx.moveTo(x0, y);
+  }
+  ctx.stroke();
+  const p = ((phase % 1) + 1) % 1;
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.fillRect(x0 + p * w - 1, top, 2, 34);
+  const squeezing = cineSqueeze(p) > 0.05 && p < 0.38;
+  ctx.font = '600 12px Archivo, "Helvetica Neue", Arial, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = 'rgba(110,240,150,0.95)';
+  ctx.fillText(`HR ${Math.round(bpm)}   ${squeezing ? 'Systole: squeezing' : p >= 0.38 && p < 0.6 ? 'Relaxing' : 'Diastole: filling'}`, x0, top + 38);
+  ctx.restore();
 }
