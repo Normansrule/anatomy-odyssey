@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.43.0
+
+- **A scout on every picture.** Each MRI picture now carries its scout in the top right corner, as a scanner prints it: a small picture down the middle of the body on another plane (from the front for slices across or from the side, from the side for slices from the front), with a yellow line where this slice lies. Drag through the slices and the line walks up the body or across it, so you always know where you are.
+- **The whole body, upright.** Turned to a slice from the front or from the side, the body now stands a little smaller and lower, clear of the plate's title, with its head and feet inside the frame.
+
 ## 0.42.0
 
 - **The heart beats on the scanner.** A third weighting, Cine, shows the MRI that cardiologists use to watch a heart work: a fast bright-blood scan timed from the ECG and played as a film. Blood shines white and the heart wall is dark, so on the heart's slice you watch the chambers empty as the wall thickens and squeezes, then fill again, at a resting 64 beats a minute. An ECG runs across the top of the picture with a cursor at this moment of the beat, and says whether the heart is squeezing or filling. The small vessels in the lungs light up too, as they do on a real cine. With reduced motion the film holds still on the relaxed, full heart.

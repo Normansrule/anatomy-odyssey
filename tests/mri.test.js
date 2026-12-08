@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three/webgpu';
 import { loadBodyParts } from '../src/scenes/bodyMeshes.js';
-import { PLANES, SIGNAL, WEIGHTING, mriRole, mriFrame, sliceBody, sliceThrough, sliceAt, hull, nameAt, cineSqueeze, beatSlice } from '../src/science/mriSlice.js';
+import { PLANES, SIGNAL, WEIGHTING, mriRole, mriFrame, sliceBody, sliceThrough, sliceAt, hull, nameAt, cineSqueeze, beatSlice, scoutFor, scoutLine } from '../src/science/mriSlice.js';
 import { makeQuestion, verdict, ROUND } from '../src/science/mriQuiz.js';
 import { buildMriScan } from '../src/scenes/mriScan.js';
 
@@ -222,6 +222,21 @@ describe('slicing the measured body', async () => {
     still.update(0.5, {});
     expect(still.beat().phase).toBe(q0);
     still.dispose();
+  });
+
+  it('marks each slice on a scout down the middle of the body, as a scanner plans them', () => {
+    const scout = scoutFor(parts, 'axial');
+    expect(scout.plane).toBe('coronal');
+    expect(scout.steps.some((st) => st.tissue === 'fat')).toBe(true);
+    // An axial slice is a level line on the coronal scout; a coronal one stands upright on the sagittal.
+    expect(scoutLine(scout, 'axial', 1.2)).toEqual({ axis: 'v', at: -1.2 });
+    expect(scoutLine(scoutFor(parts, 'sagittal'), 'sagittal', 0.05)).toEqual({ axis: 'u', at: 0.05 });
+    const cor = scoutLine(scoutFor(parts, 'coronal'), 'coronal', 0.03);
+    expect(cor.axis).toBe('u');
+    expect(Math.abs(cor.at)).toBeCloseTo(0.03, 6);
+    // The line lies on the scout picture.
+    expect(-1.2).toBeGreaterThan(scout.view.v[0]);
+    expect(-1.2).toBeLessThan(scout.view.v[1]);
   });
 });
 

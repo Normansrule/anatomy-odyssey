@@ -3,7 +3,7 @@
 // about a millimeter across), the faint grain every MR image carries, the
 // brighter rim near the receiver coils, and the scanner's own printing: the
 // settings, the slice position, the side letters and a 10 cm bar.
-import { SIGNAL, WEIGHTING, PLANES, cineSqueeze } from '../science/mriSlice.js';
+import { SIGNAL, WEIGHTING, PLANES, cineSqueeze, scoutLine } from '../science/mriSlice.js';
 import { ecgTrace } from '../science/scanSlice.js';
 
 /** Canvas size for a window ({ u, v } in meters): the long side `long` pixels, the short side to match. */
@@ -35,7 +35,7 @@ function noise(seed) {
  * Paint `slice` on `canvas` (sized by mriCanvasSize) with weighting 'T1' or 'T2'.
  * `names` prints the labels; `index` and `count` number the slice as a series does.
  */
-export function paintMri(canvas, slice, { weighting = 'T1', names = true, index = 1, count = 1, scratch, overlay = true, beat = null } = {}) {
+export function paintMri(canvas, slice, { weighting = 'T1', names = true, index = 1, count = 1, scratch, overlay = true, beat = null, scout = null } = {}) {
   const frame = slice.view ?? slice.frame;
   const W = canvas.width;
   const H = canvas.height;
@@ -123,22 +123,22 @@ export function paintMri(canvas, slice, { weighting = 'T1', names = true, index 
     }
   }
   ctx.putImageData(img, 0, 0);
-  if (overlay) printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y, beat });
+  if (overlay) printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y, beat, scout });
 }
 
 /**
  * Copy a picture painted with `overlay: false` from `from` onto `canvas` and print
  * the scanner's text over it, so one costly paint serves both a bare and a printed copy.
  */
-export function printMri(canvas, from, slice, { weighting = 'T1', names = true, index = 1, count = 1, beat = null } = {}) {
+export function printMri(canvas, from, slice, { weighting = 'T1', names = true, index = 1, count = 1, beat = null, scout = null } = {}) {
   const frame = slice.view ?? slice.frame;
   const s = canvas.width / (frame.u[1] - frame.u[0]);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(from, 0, 0);
-  printOverlay(ctx, slice, { weighting, names, index, count, s, X: (u) => (u - frame.u[0]) * s, Y: (v) => (v - frame.v[0]) * s, beat });
+  printOverlay(ctx, slice, { weighting, names, index, count, s, X: (u) => (u - frame.u[0]) * s, Y: (v) => (v - frame.v[0]) * s, beat, scout });
 }
 
-function printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y, beat }) {
+function printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y, beat, scout }) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   const plane = PLANES[slice.plane];
@@ -153,6 +153,7 @@ function printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y, bea
   ctx.fillStyle = 'rgba(200,210,220,0.8)';
   ctx.fillText(`${w.sequence}  TR ${w.tr}  TE ${w.te}`, 12, 30);
   if (beat) printEcg(ctx, beat);
+  if (scout) printScout(ctx, scout, slice, weighting);
   ctx.textAlign = 'right';
   ctx.fillText(`Im ${index}/${count}`, W - 12, 12);
   ctx.fillText(`${slice.plane === 'axial' ? 'Height' : slice.plane === 'coronal' ? 'Depth' : 'Side'} ${(slice.depth * 100).toFixed(1)} cm`, W - 12, 30);
@@ -342,4 +343,63 @@ function printEcg(ctx, { phase, bpm }) {
   ctx.fillStyle = 'rgba(110,240,150,0.95)';
   ctx.fillText(`HR ${Math.round(bpm)}   ${squeezing ? 'Systole: squeezing' : p >= 0.38 && p < 0.6 ? 'Relaxing' : 'Diastole: filling'}`, x0, top + 38);
   ctx.restore();
+}
+
+/**
+ * The scout in the top right corner: a small picture down the middle of the body on
+ * another plane, framed, with a yellow line where this slice lies, as a scanner shows
+ * where on its localizer each slice was planned.
+ */
+function printScout(ctx, scout, slice, weighting) {
+  const W = ctx.canvas.width;
+  const view = scout.view;
+  const vw = view.u[1] - view.u[0];
+  const vh = view.v[1] - view.v[0];
+  const boxH = Math.min(150, ctx.canvas.height * 0.26);
+  const k = Math.min(boxH / vh, (W * 0.22) / vw);
+  const w = vw * k;
+  const h = vh * k;
+  const x0 = W - 12 - w;
+  const y0 = 52;
+  const X = (u) => x0 + (u - view.u[0]) * k;
+  const Y = (v) => y0 + (v - view.v[0]) * k;
+  ctx.save();
+  ctx.fillStyle = '#000';
+  ctx.fillRect(x0, y0, w, h);
+  ctx.beginPath();
+  ctx.rect(x0, y0, w, h);
+  ctx.clip();
+  const tone = weighting === 'cine' || weighting === 'T2' ? weighting : 'T1';
+  for (const step of scout.steps) {
+    const g = Math.round(255 * Math.min(1, Math.max(0, SIGNAL[step.tissue][tone] * 0.85)));
+    ctx.fillStyle = `rgb(${g},${g},${g})`;
+    ctx.beginPath();
+    for (const loop of step.loops) {
+      ctx.moveTo(X(loop[0][0]), Y(loop[0][1]));
+      for (let i = 1; i < loop.length; i++) ctx.lineTo(X(loop[i][0]), Y(loop[i][1]));
+      ctx.closePath();
+    }
+    ctx.fill(step.how === 'ring' ? 'evenodd' : 'nonzero');
+  }
+  const line = scoutLine(scout, slice.plane, slice.depth);
+  ctx.strokeStyle = 'rgba(255,214,90,0.98)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (line.axis === 'u') {
+    ctx.moveTo(X(line.at), y0);
+    ctx.lineTo(X(line.at), y0 + h);
+  } else {
+    ctx.moveTo(x0, Y(line.at));
+    ctx.lineTo(x0 + w, Y(line.at));
+  }
+  ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(200,210,220,0.55)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x0 - 0.5, y0 - 0.5, w + 1, h + 1);
+  ctx.font = '600 10px Archivo, "Helvetica Neue", Arial, sans-serif';
+  ctx.fillStyle = 'rgba(200,210,220,0.8)';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  ctx.fillText('Scout', W - 12, y0 + h + 3);
 }

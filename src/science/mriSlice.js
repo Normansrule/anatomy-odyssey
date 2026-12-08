@@ -424,3 +424,30 @@ export function beatSlice(slice, squeeze) {
   });
   return { ...slice, steps };
 }
+
+/** Which plane a scanner shows as the scout (the reference picture) for slices on each plane. */
+export const SCOUT_OF = { axial: 'coronal', sagittal: 'coronal', coronal: 'sagittal' };
+
+/**
+ * The scout for slices on `planeId`: a picture down the middle of the body on another
+ * plane, taken once, on which a line marks where each slice lies, as a scanner shows
+ * the slices it planned on its localizer. Returns { plane, steps, view } in image meters.
+ */
+export function scoutFor(parts, planeId) {
+  const plane = SCOUT_OF[planeId];
+  const frame = mriFrame(parts, plane);
+  const cut = sliceBody(parts, plane, 0.5, frame);
+  return { plane, steps: cut.steps.filter((st) => st.how !== 'edge'), view: cut.view };
+}
+
+/**
+ * Where a slice at `depth` (meters along its plane's normal) crosses a scout:
+ * { axis: 'u' | 'v', at } in the scout's image meters (a line at u = at, or at v = at).
+ */
+export function scoutLine(scout, planeId, depth) {
+  const n = PLANES[planeId].normal;
+  const sp = PLANES[scout.plane];
+  const r = dot(n, sp.right);
+  const d = dot(n, sp.down);
+  return Math.abs(r) >= Math.abs(d) ? { axis: 'u', at: depth * r } : { axis: 'v', at: depth * d };
+}

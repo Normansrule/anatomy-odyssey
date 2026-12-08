@@ -10,7 +10,7 @@
 import * as THREE from 'three/webgpu';
 import { materialBank, pick, disposeTree, COLORS } from './kit.js';
 import { bodyParts } from './bodyMeshes.js';
-import { PLANES, WEIGHTING, mriFrame, sliceBody, sliceThrough, nameAt, beatSlice, cineSqueeze } from '../science/mriSlice.js';
+import { PLANES, WEIGHTING, mriFrame, sliceBody, sliceThrough, nameAt, beatSlice, cineSqueeze, scoutFor } from '../science/mriSlice.js';
 import { paintMri, printMri, printQuiz, paintMask, mriCanvasSize } from '../ui/mriPainter.js';
 import { makeQuestion, verdict, LETTERS, ROUND } from '../science/mriQuiz.js';
 
@@ -59,6 +59,13 @@ const FACING = {
   coronal: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, -0.28, 0, 'YXZ')),
   sagittal: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, -Math.PI / 2 + 0.3, 0, 'YXZ')),
 };
+
+/**
+ * Where the body stands for each plane: [x, y, scale]. Upright (coronal, sagittal) it
+ * stands a little smaller, lower and to the right, clear of the plate's title, with its
+ * head inside the frame; lying (axial) it fills the plate.
+ */
+const PLACE = { axial: [0, 0, 1], coronal: [0.1, -0.07, 0.88], sagittal: [0.12, -0.07, 0.88] };
 
 /** Which side of the slice is kept: the plane's normal points into what stays. */
 const KEEP = { axial: 1, coronal: -1, sagittal: -1 };
@@ -194,6 +201,9 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
   }
   const keepLocal = new THREE.Plane();
 
+  // Each plane's scout is cut once, the first time it is needed.
+  const scouts = {};
+  const scoutOf = (id) => (scouts[id] ??= scoutFor(parts, id));
   let sinceMask = true; // the mask follows the skin, which does not beat: drawn once per slice
   function recut(ready = null) {
     dirty = false;
@@ -237,7 +247,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       maskTexture.needsUpdate = true;
       sinceMask = false;
     }
-    const series = { weighting, names: namesOn && !quiz, index: Math.round(t * (COUNT - 1)) + 1, count: COUNT, beat: cine ? { phase, bpm: BPM } : null };
+    const series = { weighting, names: namesOn && !quiz, index: Math.round(t * (COUNT - 1)) + 1, count: COUNT, beat: cine ? { phase, bpm: BPM } : null, scout: scoutOf(planeId) };
     const now = cine ? beatSlice(slice, cineSqueeze(phase)) : slice;
     paintMri(bare, now, { ...series, scratch, overlay: false });
     printMri(canvas, bare, now, series);
@@ -266,6 +276,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       t = v === 'axial' ? t : 0.5;
       controls.value = t;
       facing.copy(FACING[v]);
+      place = placeAt(v);
       setPresetValues();
       dirty = true;
       if (quiz && !quiz.done && !quiz.answered) quiz.reask = true;
@@ -416,6 +427,13 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
   controls.value = t;
   recut();
   pivot.quaternion.copy(facing);
+  const placeAt = (id) => {
+    const [x, y, k] = PLACE[id];
+    return { pos: new THREE.Vector3(x, y, 0), scale: k };
+  };
+  let place = placeAt(planeId);
+  pivot.position.copy(place.pos);
+  pivot.scale.setScalar(place.scale);
 
   // The light box stands to the right of the body, turned to face you.
   const SIDE = 0.82;
@@ -475,8 +493,16 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
         if (sincePaint > 0.07) paint();
       }
       placeLightBox(env.camera);
-      if (reducedMotion) pivot.quaternion.copy(facing);
-      else pivot.quaternion.slerp(facing, 1 - Math.exp(-dt * 4));
+      if (reducedMotion) {
+        pivot.quaternion.copy(facing);
+        pivot.position.copy(place.pos);
+        pivot.scale.setScalar(place.scale);
+      } else {
+        const k = 1 - Math.exp(-dt * 4);
+        pivot.quaternion.slerp(facing, k);
+        pivot.position.lerp(place.pos, k);
+        pivot.scale.setScalar(pivot.scale.x + (place.scale - pivot.scale.x) * k);
+      }
       // The clipping plane lives in world space: carry the body's plane out through its turn.
       pivot.updateMatrixWorld(true);
       keepPlane.copy(keepLocal).applyMatrix4(body.matrixWorld);
