@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.44.0
+
+- **Findings on the scan.** The MRI scanner can draw in four things a radiologist looks for: a stroke a day or two old (swollen, watery brain tissue, bright on T2), a simple liver cyst and a kidney cyst (clear fluid, black on T1 and white on T2), and a mass in the left lung (solid grey where there should be only black air). Pick one under Finding and the slice moves through it; switch between T1 and T2 to see why radiologists take both. Each finding is a small ball placed in the measured organ, so it shows on every plane and grows and shrinks as you scroll through it. These are teaching drawings, not real cases.
+- **A mystery case.** Practice now has Mystery case: the scanner draws one finding without its name and moves to it, and you press the Finding you think it is. It says whether you were right and what it was.
+
 ## 0.43.0
 
 - **A scout on every picture.** Each MRI picture now carries its scout in the top right corner, as a scanner prints it: a small picture down the middle of the body on another plane (from the front for slices across or from the side, from the side for slices from the front), with a yellow line where this slice lies. Drag through the slices and the line walks up the body or across it, so you always know where you are.

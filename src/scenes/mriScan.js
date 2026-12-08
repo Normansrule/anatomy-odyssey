@@ -13,6 +13,7 @@ import { bodyParts } from './bodyMeshes.js';
 import { PLANES, WEIGHTING, mriFrame, sliceBody, sliceThrough, nameAt, beatSlice, cineSqueeze, scoutFor } from '../science/mriSlice.js';
 import { paintMri, printMri, printQuiz, paintMask, mriCanvasSize } from '../ui/mriPainter.js';
 import { makeQuestion, verdict, LETTERS, ROUND } from '../science/mriQuiz.js';
+import { FINDINGS, findingOf, placeFindings, withLesion } from '../science/mriFindings.js';
 
 export const PLANE_TEXT = {
   axial: 'Axial slices cut straight across the body, like slices of bread, and are read as if from the feet: the patient’s right is on your left and the front is at the top.',
@@ -167,6 +168,14 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
   // The state: plane, slice position, weighting, names.
   const frames = Object.fromEntries(Object.keys(PLANES).map((id) => [id, mriFrame(parts, id)]));
   const spots = LANDMARKS.map((l) => ({ ...l, at: centerOf(parts, l) })).filter((l) => l.at);
+  // Findings: one drawn in (or hidden, as a mystery case to name).
+  const lesionAt = placeFindings((card, right) => centerOf(parts, { card, right }));
+  let findingId = 'none';
+  let mystery = null;
+  const withFinding = (cut) => {
+    const f = findingOf(mystery ?? findingId);
+    return withLesion(cut, f, lesionAt[f.id], { named: !mystery });
+  };
   let planeId = 'axial';
   let t = 0.73;
   let weighting = 'T1';
@@ -208,7 +217,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
   function recut(ready = null) {
     dirty = false;
     sinceCut = 0;
-    slice = ready ?? sliceBody(parts, planeId, t, frames[planeId]);
+    slice = ready ?? withFinding(sliceBody(parts, planeId, t, frames[planeId]));
     sinceMask = true;
     placeSlice();
     // Moved to another slice mid-question: ask again about what this one shows.
@@ -343,6 +352,9 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
     return controls.readout;
   }
   function startRound() {
+    findingId = 'none';
+    mystery = null;
+    findingGroup.value = 'none';
     quiz = { n: 0, total: ROUND, score: 0, asked: [], question: null, answered: null, wait: 0, done: false, reask: false, lastSpot: null };
     return nextQuestion();
   }
@@ -361,11 +373,44 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
     controls.readout = right ? `Right: that is the ${q.target.toLowerCase()}.` : `Not quite: that is the ${pickedName.toLowerCase()}. The ${q.target.toLowerCase()} is ${letter}, outlined in green.`;
     return controls.readout;
   }
+  /** Move the slice to pass through a finding's middle, on the plane shown. */
+  const goToLesion = (id) => {
+    if (!lesionAt[id]) return;
+    t = Math.min(1, Math.max(0, sliceThrough(frames[planeId], lesionAt[id])));
+    controls.value = t;
+  };
+  const findingGroup = {
+    label: 'Finding',
+    options: FINDINGS.map((f) => ({ label: f.label, value: f.id })),
+    value: 'none',
+    set(v) {
+      dirty = true;
+      if (mystery) {
+        // A guess at the mystery case: say whether it was right, then name what it was.
+        const was = findingOf(mystery);
+        mystery = null;
+        findingId = was.id;
+        findingGroup.value = was.id;
+        practiceGroup.value = 'explore';
+        return `${v === was.id ? 'Right' : `Not quite: you said ${findingOf(v).name.toLowerCase()}`}. This is a ${was.name.toLowerCase()}. ${was.look}`;
+      }
+      if (quiz) {
+        quiz = null;
+        practiceGroup.value = 'explore';
+      }
+      findingId = v;
+      findingGroup.value = v;
+      goToLesion(v);
+      const f = findingOf(v);
+      return f.look ?? 'No finding: a healthy body, every organ its usual grey. Pick a finding to draw one in, then compare T1 with T2.';
+    },
+  };
   const practiceGroup = {
     label: 'Practice',
     options: [
       { label: 'Explore', value: 'explore' },
       { label: 'Find it', value: 'find' },
+      { label: 'Mystery case', value: 'mystery' },
     ],
     value: 'explore',
     set(v) {
@@ -373,6 +418,17 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       if (v === 'find') return startRound();
       quiz = null;
       dirty = true;
+      if (v === 'mystery') {
+        const others = FINDINGS.filter((f) => f.card && lesionAt[f.id] && f.id !== (mystery ?? findingId));
+        mystery = others[Math.min(others.length - 1, Math.floor(random() * others.length))].id;
+        findingGroup.value = null;
+        goToLesion(mystery);
+        return 'Mystery case: something on this scan is not as it should be. Look at the slice, switch between T1 and T2, scroll a little either way, then press the Finding you think it is.';
+      }
+      if (mystery) {
+        mystery = null;
+        findingGroup.value = findingId;
+      }
       return 'Explore: move through the slices with the names on, or turn them off and name what you see yourself.';
     },
   };
@@ -405,7 +461,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
     value: t,
     format: (v) => `Im ${Math.round(v * (COUNT - 1)) + 1}/${COUNT}`,
     presets: spots.map((s) => ({ label: s.label, value: 0 })),
-    groups: [planeGroup, weightingGroup, namesGroup, practiceGroup, answerGroup],
+    groups: [planeGroup, weightingGroup, namesGroup, findingGroup, practiceGroup, answerGroup],
     set(v) {
       const moved = v !== t;
       t = v;
@@ -463,6 +519,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       if (slice) paint();
     },
     quiz: () => quiz,
+    finding: () => ({ shown: mystery ? null : findingId, mystery }),
     /** A tap on the light box answers the open question; anything else opens its card as usual. */
     tap(hit) {
       if (hit?.object !== screen || !quiz || quiz.done || quiz.answered || !quiz.question) return false;

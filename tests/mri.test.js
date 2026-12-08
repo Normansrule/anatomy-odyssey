@@ -6,6 +6,7 @@ import { Vector3 } from 'three/webgpu';
 import { loadBodyParts } from '../src/scenes/bodyMeshes.js';
 import { PLANES, SIGNAL, WEIGHTING, mriRole, mriFrame, sliceBody, sliceThrough, sliceAt, hull, nameAt, cineSqueeze, beatSlice, scoutFor, scoutLine } from '../src/science/mriSlice.js';
 import { makeQuestion, verdict, ROUND } from '../src/science/mriQuiz.js';
+import { FINDINGS, findingOf, withLesion } from '../src/science/mriFindings.js';
 import { buildMriScan } from '../src/scenes/mriScan.js';
 
 const bytes = readFileSync(new URL('../assets/anatomy/body.glb', import.meta.url));
@@ -102,7 +103,7 @@ describe('slicing the measured body', async () => {
     const built = buildMriScan({ reducedMotion: true });
     expect(built.detailed).toBe(true);
     const c = built.controls;
-    expect(c.groups.map((g) => g.label)).toEqual(['Plane', 'Weighting', 'Names', 'Practice', 'Answer']);
+    expect(c.groups.map((g) => g.label)).toEqual(['Plane', 'Weighting', 'Names', 'Finding', 'Practice', 'Answer']);
     const heart = c.presets.find((p) => p.label === 'Heart');
     // It opens on the heart.
     expect(c.value).toBeCloseTo(heart.value, 6);
@@ -237,6 +238,51 @@ describe('slicing the measured body', async () => {
     // The line lies on the scout picture.
     expect(-1.2).toBeGreaterThan(scout.view.v[0]);
     expect(-1.2).toBeLessThan(scout.view.v[1]);
+  });
+
+  it('draws a finding into the slices that cross it, bright on T2 where it is water', () => {
+    expect(SIGNAL.cyst.T2).toBeGreaterThan(SIGNAL.liver.T2 + 0.5);
+    expect(SIGNAL.cyst.T1).toBeLessThan(SIGNAL.liver.T1 - 0.3);
+    expect(SIGNAL.edema.T2).toBeGreaterThan(SIGNAL.grey.T2 + 0.2);
+    expect(SIGNAL.mass.T1).toBeGreaterThan(SIGNAL.lung.T1 + 0.2);
+    const cyst = findingOf('liver-cyst');
+    const centre = [heartAt.x, heartAt.y, heartAt.z];
+    const s = sliceBody(parts, 'axial', sliceThrough(axial, centre), axial);
+    const drawn = withLesion(s, cyst, centre);
+    expect(drawn.steps.at(-1)).toMatchObject({ tissue: 'cyst', card: 'finding' });
+    expect(drawn.names[0].text).toBe('Liver cyst');
+    expect(withLesion(s, cyst, centre, { named: false }).names).toBe(s.names);
+    // A slice that misses the ball shows nothing.
+    expect(withLesion(s, cyst, [centre[0], centre[1] + 0.1, centre[2]])).toBe(s);
+    expect(withLesion(s, findingOf('none'), centre)).toBe(s);
+  });
+
+  it('shows a finding at its organ, and plays a mystery case to name', () => {
+    let k = 0;
+    const built = buildMriScan({ reducedMotion: true, random: () => ((k++ * 0.37) % 1) });
+    const c = built.controls;
+    const finding = c.groups.find((g) => g.label === 'Finding');
+    const practice = c.groups.find((g) => g.label === 'Practice');
+    expect(finding.options.map((o) => o.value)).toEqual(FINDINGS.map((f) => f.id));
+    for (const f of FINDINGS.filter((x) => x.card)) {
+      expect(finding.set(f.id)).toBe(f.look);
+      built.update(0.1, {});
+      // The slice moves through it, and it is drawn and named there.
+      expect(built.slice().names.map((n) => n.text)).toContain(f.name);
+    }
+    expect(practice.set('mystery')).toMatch(/Mystery case/);
+    const { mystery } = built.finding();
+    expect(mystery).toBeTruthy();
+    built.update(0.1, {});
+    expect(built.slice().steps.some((st) => st.card === 'finding')).toBe(true);
+    expect(built.slice().names.map((n) => n.text)).not.toContain(findingOf(mystery).name);
+    const wrong = FINDINGS.find((f) => f.card && f.id !== mystery).id;
+    expect(finding.set(wrong)).toMatch(/^Not quite/);
+    expect(built.finding()).toEqual({ shown: mystery, mystery: null });
+    expect(practice.value).toBe('explore');
+    practice.set('mystery');
+    expect(finding.set(built.finding().mystery)).toMatch(/^Right/);
+    built.dispose();
   });
 });
 

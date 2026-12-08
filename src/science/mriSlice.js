@@ -55,6 +55,10 @@ export const SIGNAL = {
   gland: { T1: 0.46, T2: 0.52, cine: 0.45 },
   thymus: { T1: 0.7, T2: 0.6, cine: 0.62 },
   skin: { T1: 0.5, T2: 0.42, cine: 0.42 },
+  // Findings (src/science/mriFindings.js).
+  edema: { T1: 0.3, T2: 0.92, cine: 0.62 }, // swollen, watery tissue: a stroke a day or two old
+  cyst: { T1: 0.06, T2: 0.99, cine: 0.88 }, // clear fluid in a thin wall
+  mass: { T1: 0.38, T2: 0.56, cine: 0.36 }, // solid tissue that should not be there
 };
 
 /** The scanner settings printed on each image, as a scanner prints them. */
