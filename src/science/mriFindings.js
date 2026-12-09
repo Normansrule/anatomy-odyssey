@@ -95,6 +95,6 @@ export function withLesion(slice, finding, center, { named = true } = {}) {
     loop.push([cu + Math.cos(a) * r * k, cv + Math.sin(a) * r * k]);
   }
   const step = { tissue: finding.tissue, how: 'solid', card: 'finding', loops: [loop] };
-  const names = named ? [{ text: finding.name, at: [cu, cv], area: Math.PI * r * r, loops: [loop] }, ...slice.names] : slice.names;
+  const names = named ? [{ text: finding.name, at: [cu, cv], area: Math.PI * r * r, loops: [loop], over: true }, ...slice.names] : slice.names;
   return { ...slice, steps: [...slice.steps, step], names };
 }

@@ -252,6 +252,9 @@ describe('slicing the measured body', async () => {
     expect(drawn.steps.at(-1)).toMatchObject({ tissue: 'cyst', card: 'finding' });
     expect(drawn.names[0].text).toBe('Liver cyst');
     expect(withLesion(s, cyst, centre, { named: false }).names).toBe(s.names);
+    // A finding is painted over its organ, so a tap on it names the finding, even a big one.
+    const big = withLesion(s, { ...cyst, radius: 0.08 }, centre);
+    expect(nameAt(big, [big.names[0].at[0], big.names[0].at[1]])).toBe('Liver cyst');
     // A slice that misses the ball shows nothing.
     expect(withLesion(s, cyst, [centre[0], centre[1] + 0.1, centre[2]])).toBe(s);
     expect(withLesion(s, findingOf('none'), centre)).toBe(s);
@@ -282,6 +285,35 @@ describe('slicing the measured body', async () => {
     expect(practice.value).toBe('explore');
     practice.set('mystery');
     expect(finding.set(built.finding().mystery)).toMatch(/^Right/);
+    built.dispose();
+  });
+
+  it('measures between two taps on the light box, in centimeters', () => {
+    const built = buildMriScan({ reducedMotion: true });
+    const c = built.controls;
+    const practice = c.groups.find((g) => g.label === 'Practice');
+    expect(practice.set('measure')).toMatch(/^Measure/);
+    let screen = null;
+    built.root.traverse((o) => { if (o.userData.label === 'The MRI slice on the light box') screen = o; });
+    built.root.updateMatrixWorld(true);
+    const view = built.slice().view;
+    const tapAt = ([u, v]) => built.tap({ object: screen, point: screen.localToWorld(new Vector3((u - view.u[0]) / (view.u[1] - view.u[0]) - 0.5, 0.5 - (v - view.v[0]) / (view.v[1] - view.v[0]), 0)) });
+    const [cu, cv] = [(view.u[0] + view.u[1]) / 2, (view.v[0] + view.v[1]) / 2];
+    expect(tapAt([cu, cv])).toBe(true);
+    expect(c.readout).toMatch(/First point/);
+    tapAt([cu + 0.05, cv]);
+    expect(c.readout).toMatch(/^5\.0 cm/);
+    expect(built.ruler()).toHaveLength(2);
+    // A change of weighting keeps the calipers; another slice clears them.
+    c.groups[1].set('T2');
+    built.update(0.1, {});
+    expect(built.ruler()).toHaveLength(2);
+    c.set(c.value + 0.05);
+    built.update(0.1, {});
+    expect(built.ruler()).toHaveLength(0);
+    // A third tap starts again.
+    tapAt([cu, cv]); tapAt([cu, cv + 0.02]); tapAt([cu, cv]);
+    expect(built.ruler()).toHaveLength(1);
     built.dispose();
   });
 });

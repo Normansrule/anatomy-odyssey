@@ -388,7 +388,8 @@ export function nameAt(slice, point, tol = 0.004) {
   let best = null;
   for (const n of slice.names) {
     const hit = (n.loops ?? []).some((l) => inside(l, point) || nearEdge(l, point, tol));
-    if (hit && (!best || n.area < best.area)) best = n;
+    // A finding is painted over the organ it sits in, so it wins where it is hit.
+    if (hit && (!best || (n.over && !best.over) || (!!n.over === !!best.over && n.area < best.area))) best = n;
   }
   return best?.text ?? null;
 }

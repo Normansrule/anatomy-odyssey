@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.45.0
+
+- **Measure a finding.** Practice now has Measure: tap two points on the MRI picture and the scanner draws calipers between them and says the distance in centimeters, and what lies between them, as a radiologist sizes a finding for the report so the next scan can show whether it has grown. The liver cyst measures about 4.8 cm across, the stroke about 3.6 cm. Tap again to start a new measurement; the calipers stay while you change the weighting and clear when you move to another slice.
+- **A tap on a finding names the finding.** A finding is painted over the organ it sits in, so tapping it in Find it or Measure now names the finding rather than the brain or liver under it.
+
 ## 0.44.0
 
 - **Findings on the scan.** The MRI scanner can draw in four things a radiologist looks for: a stroke a day or two old (swollen, watery brain tissue, bright on T2), a simple liver cyst and a kidney cyst (clear fluid, black on T1 and white on T2), and a mass in the left lung (solid grey where there should be only black air). Pick one under Finding and the slice moves through it; switch between T1 and T2 to see why radiologists take both. Each finding is a small ball placed in the measured organ, so it shows on every plane and grows and shrinks as you scroll through it. These are teaching drawings, not real cases.

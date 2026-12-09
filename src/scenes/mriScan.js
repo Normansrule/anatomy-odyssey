@@ -11,7 +11,7 @@ import * as THREE from 'three/webgpu';
 import { materialBank, pick, disposeTree, COLORS } from './kit.js';
 import { bodyParts } from './bodyMeshes.js';
 import { PLANES, WEIGHTING, mriFrame, sliceBody, sliceThrough, nameAt, beatSlice, cineSqueeze, scoutFor } from '../science/mriSlice.js';
-import { paintMri, printMri, printQuiz, paintMask, mriCanvasSize } from '../ui/mriPainter.js';
+import { paintMri, printMri, printQuiz, printRuler, paintMask, mriCanvasSize } from '../ui/mriPainter.js';
 import { makeQuestion, verdict, LETTERS, ROUND } from '../science/mriQuiz.js';
 import { FINDINGS, findingOf, placeFindings, withLesion } from '../science/mriFindings.js';
 
@@ -171,6 +171,10 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
   // Findings: one drawn in (or hidden, as a mystery case to name).
   const lesionAt = placeFindings((card, right) => centerOf(parts, { card, right }));
   let findingId = 'none';
+  // Measure: up to two points on the picture, in image meters, cleared when the slice moves.
+  let ruler = [];
+  let rulerOn = '';
+  const measuring = () => practiceGroup.value === 'measure';
   let mystery = null;
   const withFinding = (cut) => {
     const f = findingOf(mystery ?? findingId);
@@ -218,6 +222,9 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
     dirty = false;
     sinceCut = 0;
     slice = ready ?? withFinding(sliceBody(parts, planeId, t, frames[planeId]));
+    // The calipers stay through a change of weighting, but not to another slice.
+    if (`${planeId}:${slice.depth}` !== rulerOn) ruler = [];
+    rulerOn = `${planeId}:${slice.depth}`;
     sinceMask = true;
     placeSlice();
     // Moved to another slice mid-question: ask again about what this one shows.
@@ -261,6 +268,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
     paintMri(bare, now, { ...series, scratch, overlay: false });
     printMri(canvas, bare, now, series);
     if (quiz) printQuiz(canvas, slice, quiz);
+    if (ruler.length) printRuler(canvas, slice, ruler);
     texture.needsUpdate = true;
     bareTexture.needsUpdate = true;
     const aspect = canvas.width / canvas.height;
@@ -373,6 +381,18 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
     controls.readout = right ? `Right: that is the ${q.target.toLowerCase()}.` : `Not quite: that is the ${pickedName.toLowerCase()}. The ${q.target.toLowerCase()} is ${letter}, outlined in green.`;
     return controls.readout;
   }
+  /** Add a caliper point; with two, say the distance between them. */
+  function measure(at) {
+    if (ruler.length >= 2) ruler = [];
+    ruler.push(at);
+    paint();
+    if (ruler.length < 2) return 'First point set. Tap the second point.';
+    const cm = Math.hypot(ruler[1][0] - ruler[0][0], ruler[1][1] - ruler[0][1]) * 100;
+    const where = nameAt(slice, [(ruler[0][0] + ruler[1][0]) / 2, (ruler[0][1] + ruler[1][1]) / 2], 0.003);
+    return `${cm.toFixed(1)} cm${where ? `, across the ${where.toLowerCase()}` : ''}. A radiologist writes every finding's size in the report, so the next scan can show whether it has grown.`;
+  }
+  const api = { measure };
+
   /** Move the slice to pass through a finding's middle, on the plane shown. */
   const goToLesion = (id) => {
     if (!lesionAt[id]) return;
@@ -411,13 +431,22 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       { label: 'Explore', value: 'explore' },
       { label: 'Find it', value: 'find' },
       { label: 'Mystery case', value: 'mystery' },
+      { label: 'Measure', value: 'measure' },
     ],
     value: 'explore',
     set(v) {
       practiceGroup.value = v;
       if (v === 'find') return startRound();
       quiz = null;
+      ruler = [];
       dirty = true;
+      if (v === 'measure') {
+        if (mystery) {
+          mystery = null;
+          findingGroup.value = findingId;
+        }
+        return 'Measure: tap two points on the light box picture and read the distance between them, as a radiologist sizes a finding with calipers. Tap again to start a new measurement.';
+      }
       if (v === 'mystery') {
         const others = FINDINGS.filter((f) => f.card && lesionAt[f.id] && f.id !== (mystery ?? findingId));
         mystery = others[Math.min(others.length - 1, Math.floor(random() * others.length))].id;
@@ -520,14 +549,20 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
     },
     quiz: () => quiz,
     finding: () => ({ shown: mystery ? null : findingId, mystery }),
+    ruler: () => ruler,
+    measure: api.measure,
     /** A tap on the light box answers the open question; anything else opens its card as usual. */
     tap(hit) {
-      if (hit?.object !== screen || !quiz || quiz.done || quiz.answered || !quiz.question) return false;
+      if (hit?.object !== screen) return false;
       const p = screen.worldToLocal(hit.point.clone());
       const view = slice.view;
-      const u = view.u[0] + (p.x + 0.5) * (view.u[1] - view.u[0]);
-      const v = view.v[0] + (0.5 - p.y) * (view.v[1] - view.v[0]);
-      answer(nameAt(slice, [u, v], 0.006));
+      const at = [view.u[0] + (p.x + 0.5) * (view.u[1] - view.u[0]), view.v[0] + (0.5 - p.y) * (view.v[1] - view.v[0])];
+      if (measuring()) {
+        controls.readout = measure(at);
+        return true;
+      }
+      if (!quiz || quiz.done || quiz.answered || !quiz.question) return false;
+      answer(nameAt(slice, at, 0.006));
       return true;
     },
     update(dt, env = {}) {

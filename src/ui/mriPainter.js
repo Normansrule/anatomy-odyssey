@@ -403,3 +403,54 @@ function printScout(ctx, scout, slice, weighting) {
   ctx.textBaseline = 'top';
   ctx.fillText('Scout', W - 12, y0 + h + 3);
 }
+
+/** The calipers: a dot at each point, the line between and its length in centimeters. */
+export function printRuler(canvas, slice, points) {
+  const frame = slice.view ?? slice.frame;
+  const s = canvas.width / (frame.u[1] - frame.u[0]);
+  const X = (u) => (u - frame.u[0]) * s;
+  const Y = (v) => (v - frame.v[0]) * s;
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  const [a, b] = points;
+  if (b) {
+    ctx.strokeStyle = 'rgba(111,227,255,0.95)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(X(a[0]), Y(a[1]));
+    ctx.lineTo(X(b[0]), Y(b[1]));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  for (const p of points) {
+    const x = X(p[0]);
+    const y = Y(p[1]);
+    ctx.strokeStyle = 'rgba(111,227,255,1)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 7, y);
+    ctx.lineTo(x + 7, y);
+    ctx.moveTo(x, y - 7);
+    ctx.lineTo(x, y + 7);
+    ctx.stroke();
+  }
+  if (b) {
+    const cm = Math.hypot(b[0] - a[0], b[1] - a[1]) * 100;
+    const text = `${cm.toFixed(1)} cm`;
+    ctx.font = '700 16px Archivo, "Helvetica Neue", Arial, sans-serif';
+    const tw = ctx.measureText(text).width + 14;
+    // The tag sits just past and below the outer end of the line, clear of what was measured and its name.
+    const [l, r] = X(a[0]) <= X(b[0]) ? [a, b] : [b, a];
+    const past = X(r[0]) + 12;
+    const mx = past + tw <= canvas.width - 6 ? past : Math.max(6, X(l[0]) - 12 - tw);
+    const my = Math.min(canvas.height - 30, Math.max(6, Y((past + tw <= canvas.width - 6 ? r : l)[1]) + 10));
+    ctx.fillStyle = 'rgba(8,12,16,0.82)';
+    ctx.fillRect(mx, my, tw, 24);
+    ctx.fillStyle = 'rgba(160,240,255,1)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, mx + 7, my + 12.5);
+  }
+  ctx.restore();
+}
