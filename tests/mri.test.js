@@ -23,6 +23,19 @@ describe('what each tissue shows as', () => {
     expect(SIGNAL.marrow.T1).toBeGreaterThan(0.7);
   });
 
+  it('contrast dye lights the blood and the kidneys, darkens fat, and tells a cyst from a mass', () => {
+    for (const t of Object.keys(SIGNAL)) expect(SIGNAL[t].gad, t).toBeTypeOf('number');
+    expect(WEIGHTING.gad.name).toBe('T1 + contrast');
+    expect(SIGNAL.flow.gad).toBeGreaterThan(0.9);
+    expect(SIGNAL.fat.gad).toBeLessThan(SIGNAL.fat.T1 - 0.6); // fat-saturated
+    expect(SIGNAL.kidney.gad).toBeGreaterThan(SIGNAL.liver.gad);
+    expect(SIGNAL.kidney.gad).toBeGreaterThan(SIGNAL.kidney.T1 + 0.3);
+    // The point of the dye: a cyst stays black, a mass lights up.
+    expect(SIGNAL.mass.gad - SIGNAL.cyst.gad).toBeGreaterThan(0.6);
+    expect(SIGNAL.cyst.gad).toBeLessThan(SIGNAL.liver.gad - 0.5);
+    for (const f of FINDINGS.filter((x) => x.card)) expect(f.dye, f.id).toMatch(/dye/);
+  });
+
   it('cine makes blood bright and the wall dark, and squeezes in systole', () => {
     for (const t of Object.keys(SIGNAL)) expect(SIGNAL[t].cine, t).toBeTypeOf('number');
     expect(SIGNAL.flow.cine).toBeGreaterThan(SIGNAL.myocardium.cine + 0.5);

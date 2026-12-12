@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.46.0
+
+- **Contrast dye.** The MRI scanner's Weighting row gains T1+C: a T1 scan a minute after gadolinium dye, with the fat signal switched off, as hospitals take one after the plain scans. The dye rides the blood, so the vessels shine and each organ brightens as much as its blood supply, the kidneys most. The fat goes dark, so the organs stand out against it.
+- **Cyst or mass?** With dye, a cyst stays black because it is only fluid, while the lung mass lights up because it is living tissue with its own blood supply: the question a radiologist asks of every lump. Each finding says how it takes the dye, and the mystery case can now be solved with it too.
+
 ## 0.45.0
 
 - **Measure a finding.** Practice now has Measure: tap two points on the MRI picture and the scanner draws calipers between them and says the distance in centimeters, and what lies between them, as a radiologist sizes a finding for the report so the next scan can show whether it has grown. The liver cyst measures about 4.8 cm across, the stroke about 3.6 cm. Tap again to start a new measurement; the calipers stay while you change the weighting and clear when you move to another slice.

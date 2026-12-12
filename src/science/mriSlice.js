@@ -30,35 +30,35 @@ export const PLANES = {
 
 /** How each tissue answers, 0 black to 1 white, on the two standard weightings. */
 export const SIGNAL = {
-  fat: { T1: 0.95, T2: 0.8, cine: 0.9 },
-  csf: { T1: 0.1, T2: 0.97, cine: 0.82 }, // the clear fluid round the brain and spinal cord
-  muscle: { T1: 0.36, T2: 0.24, cine: 0.24 },
-  tendon: { T1: 0.04, T2: 0.04, cine: 0.04 },
-  marrow: { T1: 0.82, T2: 0.58, cine: 0.78 },
-  cortex: { T1: 0.03, T2: 0.03, cine: 0.03 }, // a bone's hard shell, and tooth enamel
-  flow: { T1: 0.04, T2: 0.05, cine: 0.96 }, // flowing blood: the flow void
-  myocardium: { T1: 0.4, T2: 0.3, cine: 0.22 },
-  lung: { T1: 0.04, T2: 0.06, cine: 0.05 },
-  air: { T1: 0, T2: 0, cine: 0 },
-  grey: { T1: 0.42, T2: 0.6, cine: 0.5 },
-  white: { T1: 0.6, T2: 0.4, cine: 0.42 },
-  vitreous: { T1: 0.1, T2: 0.95, cine: 0.85 }, // the clear jelly of the eye
-  disc: { T1: 0.36, T2: 0.78, cine: 0.6 },
-  cartilage: { T1: 0.3, T2: 0.42, cine: 0.38 },
-  liver: { T1: 0.56, T2: 0.27, cine: 0.3 },
-  spleen: { T1: 0.4, T2: 0.62, cine: 0.45 },
-  kidney: { T1: 0.46, T2: 0.66, cine: 0.5 },
-  pancreas: { T1: 0.58, T2: 0.36, cine: 0.38 },
-  gut: { T1: 0.4, T2: 0.46, cine: 0.42 },
-  urine: { T1: 0.08, T2: 0.98, cine: 0.88 },
-  bile: { T1: 0.14, T2: 0.95, cine: 0.85 },
-  gland: { T1: 0.46, T2: 0.52, cine: 0.45 },
-  thymus: { T1: 0.7, T2: 0.6, cine: 0.62 },
-  skin: { T1: 0.5, T2: 0.42, cine: 0.42 },
+  fat: { T1: 0.95, T2: 0.8, cine: 0.9, gad: 0.1 },
+  csf: { T1: 0.1, T2: 0.97, cine: 0.82, gad: 0.06 }, // the clear fluid round the brain and spinal cord
+  muscle: { T1: 0.36, T2: 0.24, cine: 0.24, gad: 0.32 },
+  tendon: { T1: 0.04, T2: 0.04, cine: 0.04, gad: 0.04 },
+  marrow: { T1: 0.82, T2: 0.58, cine: 0.78, gad: 0.22 },
+  cortex: { T1: 0.03, T2: 0.03, cine: 0.03, gad: 0.03 }, // a bone's hard shell, and tooth enamel
+  flow: { T1: 0.04, T2: 0.05, cine: 0.96, gad: 0.96 }, // flowing blood: the flow void
+  myocardium: { T1: 0.4, T2: 0.3, cine: 0.22, gad: 0.52 },
+  lung: { T1: 0.04, T2: 0.06, cine: 0.05, gad: 0.04 },
+  air: { T1: 0, T2: 0, cine: 0, gad: 0 },
+  grey: { T1: 0.42, T2: 0.6, cine: 0.5, gad: 0.44 },
+  white: { T1: 0.6, T2: 0.4, cine: 0.42, gad: 0.56 },
+  vitreous: { T1: 0.1, T2: 0.95, cine: 0.85, gad: 0.08 }, // the clear jelly of the eye
+  disc: { T1: 0.36, T2: 0.78, cine: 0.6, gad: 0.3 },
+  cartilage: { T1: 0.3, T2: 0.42, cine: 0.38, gad: 0.3 },
+  liver: { T1: 0.56, T2: 0.27, cine: 0.3, gad: 0.66 },
+  spleen: { T1: 0.4, T2: 0.62, cine: 0.45, gad: 0.72 },
+  kidney: { T1: 0.46, T2: 0.66, cine: 0.5, gad: 0.92 },
+  pancreas: { T1: 0.58, T2: 0.36, cine: 0.38, gad: 0.7 },
+  gut: { T1: 0.4, T2: 0.46, cine: 0.42, gad: 0.62 },
+  urine: { T1: 0.08, T2: 0.98, cine: 0.88, gad: 0.12 },
+  bile: { T1: 0.14, T2: 0.95, cine: 0.85, gad: 0.1 },
+  gland: { T1: 0.46, T2: 0.52, cine: 0.45, gad: 0.74 },
+  thymus: { T1: 0.7, T2: 0.6, cine: 0.62, gad: 0.46 },
+  skin: { T1: 0.5, T2: 0.42, cine: 0.42, gad: 0.5 },
   // Findings (src/science/mriFindings.js).
-  edema: { T1: 0.3, T2: 0.92, cine: 0.62 }, // swollen, watery tissue: a stroke a day or two old
-  cyst: { T1: 0.06, T2: 0.99, cine: 0.88 }, // clear fluid in a thin wall
-  mass: { T1: 0.38, T2: 0.56, cine: 0.36 }, // solid tissue that should not be there
+  edema: { T1: 0.3, T2: 0.92, cine: 0.62, gad: 0.3 }, // swollen, watery tissue: a stroke a day or two old
+  cyst: { T1: 0.06, T2: 0.99, cine: 0.88, gad: 0.05 }, // clear fluid in a thin wall
+  mass: { T1: 0.38, T2: 0.56, cine: 0.36, gad: 0.84 }, // solid tissue that should not be there
 };
 
 /** The scanner settings printed on each image, as a scanner prints them. */
@@ -68,6 +68,9 @@ export const WEIGHTING = {
   // Cine: a fast "bright blood" sequence (balanced SSFP), one picture per moment of the
   // beat, timed from the ECG, so the heart plays as a film. Blood shines, the wall is dark.
   cine: { name: 'Cine', sequence: 'bSSFP', tr: 3.4, te: 1.7, rule: 'Blood bright, the heart beating' },
+  // T1 after gadolinium dye, with the fat signal switched off (fat-saturated), taken a
+  // minute after the injection: the dye has reached the blood and every tissue it feeds.
+  gad: { name: 'T1 + contrast', sequence: 'SE FS +Gd', tr: 540, te: 12, rule: 'Dye bright, fat dark' },
 };
 
 const ORGANS = { liver: 'liver', spleen: 'spleen', kidney: 'kidney', pancreas: 'pancreas', gallbladder: 'bile', 'adrenal-gland': 'gland', thymus: 'thymus' };
