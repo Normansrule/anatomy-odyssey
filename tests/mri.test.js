@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three/webgpu';
 import { loadBodyParts } from '../src/scenes/bodyMeshes.js';
-import { PLANES, SIGNAL, WEIGHTING, mriRole, mriFrame, sliceBody, sliceThrough, sliceAt, hull, nameAt, cineSqueeze, beatSlice, scoutFor, scoutLine } from '../src/science/mriSlice.js';
+import { PLANES, SIGNAL, WEIGHTING, mriRole, mriFrame, sliceBody, sliceThrough, sliceAt, hull, nameAt, cineSqueeze, beatSlice, scoutFor, scoutLine, angioBody } from '../src/science/mriSlice.js';
 import { makeQuestion, verdict, ROUND } from '../src/science/mriQuiz.js';
 import { FINDINGS, findingOf, withLesion } from '../src/science/mriFindings.js';
 import { buildMriScan } from '../src/scenes/mriScan.js';
@@ -298,6 +298,40 @@ describe('slicing the measured body', async () => {
     expect(practice.value).toBe('explore');
     practice.set('mystery');
     expect(finding.set(built.finding().mystery)).toMatch(/^Right/);
+    built.dispose();
+  });
+
+  it('projects the arteries into an angiogram that turns with the slice bar', () => {
+    expect(WEIGHTING.mra.sequence).toMatch(/MIP/);
+    expect(SIGNAL.artery.mra).toBe(1);
+    const front = angioBody(parts, 0);
+    expect(front.angio.angle).toBe(0);
+    expect(front.steps.every((st) => st.tissue === 'artery' || st.tissue === 'kidney')).toBe(true);
+    expect(front.steps.filter((st) => st.tissue === 'artery').length).toBe(parts.filter((p) => p.extras.tissue === 'vessel').length);
+    const names = front.names.map((n) => n.text);
+    for (const n of ['Aorta', 'Carotid artery', 'Renal artery', 'Iliac artery']) expect(names).toContain(n);
+    // Each name sits on its artery, and the aorta runs down the middle, head above legs.
+    const aorta = front.names.find((n) => n.text === 'Aorta');
+    expect(nameAt(front, aorta.at)).toBe('Aorta');
+    const iliac = front.names.find((n) => n.text === 'Iliac artery');
+    expect(iliac.at[1]).toBeGreaterThan(aorta.at[1]);
+    expect(front.marks.left).toBe('R');
+    // Turned a quarter: seen from the side, the picture is the same size and the letters say front and back.
+    const side = angioBody(parts, Math.PI / 2);
+    expect(side.view.u[1] - side.view.u[0]).toBeCloseTo(front.view.u[1] - front.view.u[0], 6);
+    expect(side.marks.left).toBe('A');
+    // In the scene the MRA button swaps the slice for the angiogram, and the bar turns it.
+    const built = buildMriScan({ reducedMotion: true });
+    const c = built.controls;
+    c.groups.find((g) => g.label === 'Weighting').set('mra');
+    built.update(0.1, {});
+    expect(built.slice().angio).toBeTruthy();
+    c.set(1);
+    built.update(0.1, {});
+    expect(built.slice().angio.angle).toBeCloseTo(Math.PI / 2, 6);
+    c.groups.find((g) => g.label === 'Weighting').set('T1');
+    built.update(0.1, {});
+    expect(built.slice().angio).toBeUndefined();
     built.dispose();
   });
 

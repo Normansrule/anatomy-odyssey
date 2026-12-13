@@ -148,7 +148,7 @@ function printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y, bea
   ctx.fillStyle = 'rgba(235,240,245,0.92)';
   ctx.font = font(15, 700);
   ctx.textAlign = 'left';
-  ctx.fillText(`${plane.name} · ${w.name}`, 12, 10);
+  ctx.fillText(`${slice.angio ? 'MIP' : plane.name} · ${w.name}`, 12, 10);
   ctx.font = font(12, 500);
   ctx.fillStyle = 'rgba(200,210,220,0.8)';
   ctx.fillText(`${w.sequence}  TR ${w.tr}  TE ${w.te}`, 12, 30);
@@ -156,20 +156,22 @@ function printOverlay(ctx, slice, { weighting, names, index, count, s, X, Y, bea
   if (scout) printScout(ctx, scout, slice, weighting);
   ctx.textAlign = 'right';
   ctx.fillText(`Im ${index}/${count}`, W - 12, 12);
-  ctx.fillText(`${slice.plane === 'axial' ? 'Height' : slice.plane === 'coronal' ? 'Depth' : 'Side'} ${(slice.depth * 100).toFixed(1)} cm`, W - 12, 30);
+  if (slice.angio) ctx.fillText(`Turned ${Math.round((slice.angio.angle * 180) / Math.PI)}°`, W - 12, 30);
+  else ctx.fillText(`${slice.plane === 'axial' ? 'Height' : slice.plane === 'coronal' ? 'Depth' : 'Side'} ${(slice.depth * 100).toFixed(1)} cm`, W - 12, 30);
   // The side letters at the middle of each edge.
   ctx.font = font(16, 700);
   ctx.fillStyle = 'rgba(255,214,90,0.9)';
   ctx.textAlign = 'left';
+  const marks = slice.marks ?? plane.marks;
   ctx.textBaseline = 'middle';
-  ctx.fillText(plane.marks.left, 8, H / 2);
+  ctx.fillText(marks.left, 8, H / 2);
   ctx.textAlign = 'right';
-  ctx.fillText(plane.marks.right, W - 8, H / 2);
+  ctx.fillText(marks.right, W - 8, H / 2);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillText(plane.marks.top, W / 2, 52);
+  ctx.fillText(marks.top, W / 2, 52);
   ctx.textBaseline = 'bottom';
-  ctx.fillText(plane.marks.bottom, W / 2, H - 8);
+  ctx.fillText(marks.bottom, W / 2, H - 8);
   // A 10 cm bar, bottom right (the side letter sits bottom middle).
   const bar = 0.1 * s;
   const x0 = W - 14 - bar;

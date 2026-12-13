@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.47.0
+
+- **MR angiogram.** The MRI scanner's Weighting row gains MRA: the arteries alone, glowing white on black, the whole tree in one picture as a maximum intensity projection shows it. The aorta runs down the middle with its branches to the neck, arms, lungs, gut, kidneys and pelvis, and the kidneys show faintly behind. Drag the slice bar to turn the tree round, up to a quarter turn either way, as a doctor spins an angiogram to look for a narrowing or a bulge; the side letters follow the turn. The 3D body stands whole while it shows.
+
 ## 0.46.0
 
 - **Contrast dye.** The MRI scanner's Weighting row gains T1+C: a T1 scan a minute after gadolinium dye, with the fat signal switched off, as hospitals take one after the plain scans. The dye rides the blood, so the vessels shine and each organ brightens as much as its blood supply, the kidneys most. The fat goes dark, so the organs stand out against it.

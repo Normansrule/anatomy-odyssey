@@ -47,7 +47,7 @@ export const SIGNAL = {
   cartilage: { T1: 0.3, T2: 0.42, cine: 0.38, gad: 0.3 },
   liver: { T1: 0.56, T2: 0.27, cine: 0.3, gad: 0.66 },
   spleen: { T1: 0.4, T2: 0.62, cine: 0.45, gad: 0.72 },
-  kidney: { T1: 0.46, T2: 0.66, cine: 0.5, gad: 0.92 },
+  kidney: { T1: 0.46, T2: 0.66, cine: 0.5, gad: 0.92, mra: 0.26 },
   pancreas: { T1: 0.58, T2: 0.36, cine: 0.38, gad: 0.7 },
   gut: { T1: 0.4, T2: 0.46, cine: 0.42, gad: 0.62 },
   urine: { T1: 0.08, T2: 0.98, cine: 0.88, gad: 0.12 },
@@ -58,7 +58,9 @@ export const SIGNAL = {
   // Findings (src/science/mriFindings.js).
   edema: { T1: 0.3, T2: 0.92, cine: 0.62, gad: 0.3 }, // swollen, watery tissue: a stroke a day or two old
   cyst: { T1: 0.06, T2: 0.99, cine: 0.88, gad: 0.05 }, // clear fluid in a thin wall
-  mass: { T1: 0.38, T2: 0.56, cine: 0.36, gad: 0.84 }, // solid tissue that should not be there
+  mass: { T1: 0.38, T2: 0.56, cine: 0.36, gad: 0.84 },
+  // The angiogram (angioBody): arteries full of dye, the kidneys faintly behind them.
+  artery: { T1: 0.04, T2: 0.05, cine: 0.96, gad: 0.96, mra: 1 }, // solid tissue that should not be there
 };
 
 /** The scanner settings printed on each image, as a scanner prints them. */
@@ -71,6 +73,10 @@ export const WEIGHTING = {
   // T1 after gadolinium dye, with the fat signal switched off (fat-saturated), taken a
   // minute after the injection: the dye has reached the blood and every tissue it feeds.
   gad: { name: 'T1 + contrast', sequence: 'SE FS +Gd', tr: 540, te: 12, rule: 'Dye bright, fat dark' },
+  // MR angiogram: a fast 3D scan as the dye first passes through the arteries, every slice
+  // stacked into one picture that keeps only the brightest point along each line of sight
+  // (a maximum intensity projection), turned round the body like a film.
+  mra: { name: 'MR angiogram', sequence: '3D GRE +Gd MIP', tr: 3.1, te: 1.1, rule: 'Only the arteries' },
 };
 
 const ORGANS = { liver: 'liver', spleen: 'spleen', kidney: 'kidney', pancreas: 'pancreas', gallbladder: 'bile', 'adrenal-gland': 'gland', thymus: 'thymus' };
@@ -458,4 +464,83 @@ export function scoutLine(scout, planeId, depth) {
   const r = dot(n, sp.right);
   const d = dot(n, sp.down);
   return Math.abs(r) >= Math.abs(d) ? { axis: 'u', at: depth * r } : { axis: 'v', at: depth * d };
+}
+
+/** The arteries an angiogram names, by card (and label, where a card holds several). */
+const MRA_NAMES = [
+  { card: 'aorta', text: 'Aorta' },
+  { card: 'carotid-artery', text: 'Carotid artery' },
+  { card: 'subclavian-vessels', match: /subclavian/i, text: 'Subclavian artery' },
+  { card: 'gut-vessels', match: /superior mesenteric/i, text: 'Mesenteric artery' },
+  { card: 'kidney', match: /renal artery/i, text: 'Renal artery' },
+  { card: 'iliac-vessels', match: /common iliac/i, text: 'Iliac artery' },
+  { card: 'great-vessels', match: /pulmonary artery/i, text: 'Pulmonary artery' },
+];
+
+function eachTriangle(geometry, fn) {
+  const p = geometry.attributes.position.array;
+  const index = geometry.index?.array;
+  const n = index ? index.length : p.length / 3;
+  for (let i = 0; i < n; i += 3) {
+    const a = (index ? index[i] : i) * 3;
+    const b = (index ? index[i + 1] : i + 1) * 3;
+    const c = (index ? index[i + 2] : i + 2) * 3;
+    fn(p, a, b, c);
+  }
+}
+
+/**
+ * An MR angiogram of the arteries, seen from the front and turned `angle` radians
+ * about the body's long axis (positive turns toward its left side). Not a slice: every
+ * artery's surface is projected onto the picture, as a maximum intensity projection
+ * shows the whole dye-filled tree at once. Same shape as sliceBody, plus `angio`.
+ */
+export function angioBody(parts, angle = 0) {
+  const arteries = parts.filter((p) => p.extras.tissue === 'vessel');
+  const kidneys = parts.filter((p) => p.extras.card === 'kidney' && p.extras.tissue === 'organ');
+  const right = [Math.cos(angle), 0, -Math.sin(angle)];
+  const down = [0, -1, 0];
+  const uv = (p, i) => [p[i] * right[0] + p[i + 2] * right[2], -p[i + 1]];
+  // One window for every turn: round the tree's middle, as wide as its widest reach.
+  let [x0, x1, y0, y1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+  for (const part of arteries) {
+    const [min, max] = boxOf(part.geometry);
+    [x0, x1, y0, y1, z0, z1] = [Math.min(x0, min[0]), Math.max(x1, max[0]), Math.min(y0, min[1]), Math.max(y1, max[1]), Math.min(z0, min[2]), Math.max(z1, max[2])];
+  }
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  const reach = Math.hypot(x1 - x0, z1 - z0) / 2 + 0.03;
+  const cu = cx * right[0] + cz * right[2];
+  const height = y1 - y0 + 0.08;
+  const half = Math.max(reach, height * 0.36);
+  const view = { u: [cu - half, cu + half], v: [-y1 - 0.04, -y1 - 0.04 + height] };
+  const steps = [];
+  const project = (part, tissue) => {
+    const loops = [];
+    eachTriangle(part.geometry, (p, a, b, c) => loops.push([uv(p, a), uv(p, b), uv(p, c)]));
+    steps.push({ tissue, how: 'solid', card: part.extras.card, loops });
+  };
+  for (const part of kidneys) project(part, 'kidney');
+  for (const part of arteries) project(part, 'artery');
+  const names = [];
+  for (const n of MRA_NAMES) {
+    const hit = arteries.filter((p) => p.extras.card === n.card && (!n.match || n.match.test(p.extras.label)));
+    if (!hit.length) continue;
+    const pts = [];
+    for (const part of hit) {
+      const p = part.geometry.attributes.position.array;
+      for (let i = 0; i < p.length; i += 3 * 7) pts.push(uv(p, i));
+    }
+    // The name sits on the artery itself: the surface point nearest its middle.
+    const mu = pts.reduce((s, q) => s + q[0], 0) / pts.length;
+    const mv = pts.reduce((s, q) => s + q[1], 0) / pts.length;
+    const at = pts.reduce((best, q) => (Math.hypot(q[0] - mu, q[1] - mv) < Math.hypot(best[0] - mu, best[1] - mv) ? q : best));
+    const loop = hull(pts);
+    names.push({ text: n.text, at, area: loopArea(loop), loops: [loop] });
+  }
+  names.sort((a, b) => b.area - a.area);
+  // The side letters follow the turn: from the front R and L, turned past 45° the front and back.
+  const side = Math.abs(angle) <= Math.PI / 4;
+  const marks = side ? PLANES.coronal.marks : angle > 0 ? { left: 'A', right: 'P', top: 'S', bottom: 'I' } : { left: 'P', right: 'A', top: 'S', bottom: 'I' };
+  return { plane: 'coronal', depth: 0, frame: view, view, steps, names, marks, angio: { angle } };
 }

@@ -10,7 +10,7 @@
 import * as THREE from 'three/webgpu';
 import { materialBank, pick, disposeTree, COLORS } from './kit.js';
 import { bodyParts } from './bodyMeshes.js';
-import { PLANES, WEIGHTING, mriFrame, sliceBody, sliceThrough, nameAt, beatSlice, cineSqueeze, scoutFor } from '../science/mriSlice.js';
+import { PLANES, WEIGHTING, mriFrame, sliceBody, angioBody, sliceThrough, nameAt, beatSlice, cineSqueeze, scoutFor } from '../science/mriSlice.js';
 import { paintMri, printMri, printQuiz, printRuler, paintMask, mriCanvasSize } from '../ui/mriPainter.js';
 import { makeQuestion, verdict, LETTERS, ROUND } from '../science/mriQuiz.js';
 import { FINDINGS, findingOf, placeFindings, withLesion } from '../science/mriFindings.js';
@@ -25,6 +25,7 @@ export const WEIGHTING_TEXT = {
   T1: 'T1-weighted: fat is bright and water is dark. It shows anatomy crisply, so the fatty marrow in each bone shines and the fluid round the brain is black.',
   cine: 'Cine: a fast bright-blood scan, timed from the ECG, one picture for each moment of the beat, played as a film. Blood shines white and the heart wall is dark, so you watch the chambers empty as the wall thickens and squeezes, then fill again. Doctors measure how much blood each beat pumps out this way. Move to the Heart to see it best.',
   gad: 'T1 + contrast: a T1 scan a minute after gadolinium dye goes into a vein, with the fat signal switched off. The dye rides the blood, so the vessels and kidneys shine and each organ brightens with its blood supply, while fluid in a cyst stays black.',
+  mra: 'MR angiogram: a fast 3D scan as dye first rushes through the arteries, every slice stacked into one picture that keeps only the brightest point along each line of sight. Only the arteries show, the whole tree at once: the aorta and the arteries leaving it for the neck, arms, lungs, gut, kidneys and pelvis. Drag the slice bar to turn it round, as a doctor spins it to look for a narrowing or a bulge.',
   T2: 'T2-weighted: water is bright too. Fluid, the brain’s clear fluid, urine in the bladder, the jelly of the eye, lights up, which is why T2 is where swelling and many diseases show.',
 };
 
@@ -192,6 +193,14 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
   const facing = FACING.axial.clone();
 
   function placeSlice() {
+    // An angiogram has no cut: the whole body stands whole, with no slab in it.
+    inCut.visible = !slice.angio;
+    if (slice.angio) {
+      keepPlane.normal.set(0, 0, 1);
+      keepPlane.constant = 10;
+      keepLocal.copy(keepPlane);
+      return;
+    }
     const plane = PLANES[planeId];
     const view = slice.view;
     const U = new THREE.Vector3(...plane.right);
@@ -222,7 +231,8 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
   function recut(ready = null) {
     dirty = false;
     sinceCut = 0;
-    slice = ready ?? withFinding(sliceBody(parts, planeId, t, frames[planeId]));
+    // An angiogram is not a slice: the bar turns the whole projected tree, a half turn end to end.
+    slice = ready ?? (weighting === 'mra' ? angioBody(parts, (t - 0.5) * Math.PI) : withFinding(sliceBody(parts, planeId, t, frames[planeId])));
     // The calipers stay through a change of weighting, but not to another slice.
     if (`${planeId}:${slice.depth}` !== rulerOn) ruler = [];
     rulerOn = `${planeId}:${slice.depth}`;
@@ -264,7 +274,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       maskTexture.needsUpdate = true;
       sinceMask = false;
     }
-    const series = { weighting, names: namesOn && !quiz, index: Math.round(t * (COUNT - 1)) + 1, count: COUNT, beat: cine ? { phase, bpm: BPM } : null, scout: scoutOf(planeId) };
+    const series = { weighting, names: namesOn && !quiz, index: Math.round(t * (COUNT - 1)) + 1, count: COUNT, beat: cine ? { phase, bpm: BPM } : null, scout: weighting === 'mra' ? null : scoutOf(planeId) };
     const now = cine ? beatSlice(slice, cineSqueeze(phase)) : slice;
     paintMri(bare, now, { ...series, scratch, overlay: false });
     printMri(canvas, bare, now, series);
@@ -308,6 +318,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       { label: 'T2', value: 'T2' },
       { label: 'Cine', value: 'cine' },
       { label: 'T1+C', value: 'gad' },
+      { label: 'MRA', value: 'mra' },
     ],
     value: weighting,
     set(v) {
