@@ -36,6 +36,19 @@ describe('what each tissue shows as', () => {
     for (const f of FINDINGS.filter((x) => x.card)) expect(f.dye, f.id).toMatch(/dye/);
   });
 
+  it('diffusion lights a stroke and dense tissue, and darkens free water', () => {
+    for (const t of Object.keys(SIGNAL)) expect(SIGNAL[t].dwi, t).toBeTypeOf('number');
+    expect(WEIGHTING.dwi.sequence).toMatch(/EPI/);
+    expect(SIGNAL.edema.dwi).toBeGreaterThan(SIGNAL.grey.dwi + 0.5);
+    expect(SIGNAL.csf.dwi).toBeLessThan(0.1);
+    expect(SIGNAL.cyst.dwi).toBeLessThan(SIGNAL.liver.dwi);
+    expect(SIGNAL.mass.dwi).toBeGreaterThan(SIGNAL.lung.dwi + 0.5);
+    // On T2 the stroke and the fluid round the brain are both bright; diffusion tells them apart.
+    expect(SIGNAL.csf.T2).toBeGreaterThan(SIGNAL.edema.T2);
+    expect(SIGNAL.edema.dwi - SIGNAL.csf.dwi).toBeGreaterThan(0.8);
+    for (const f of FINDINGS.filter((x) => x.card)) expect(f.diffusion, f.id).toMatch(/diffusion/i);
+  });
+
   it('cine makes blood bright and the wall dark, and squeezes in systole', () => {
     for (const t of Object.keys(SIGNAL)) expect(SIGNAL[t].cine, t).toBeTypeOf('number');
     expect(SIGNAL.flow.cine).toBeGreaterThan(SIGNAL.myocardium.cine + 0.5);

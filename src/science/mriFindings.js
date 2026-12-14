@@ -23,6 +23,7 @@ export const FINDINGS = [
     preset: 'Brain',
     look: 'A stroke a day or two old: the brain tissue that lost its blood supply swells with water, so on T2 it is a bright patch in one side of the brain and on T1 a darker one.',
     dye: 'With dye the stroke barely changes: in its first days the dead tissue has lost its blood supply, so little dye reaches it. A tumour in the brain would light up instead.',
+    diffusion: 'On diffusion the stroke shines white: its swollen cells hold the water still. It would have shone like this within minutes of starting, hours before T2 shows it.',
   },
   {
     id: 'liver-cyst',
@@ -35,6 +36,7 @@ export const FINDINGS = [
     preset: 'Liver',
     look: 'A simple liver cyst: a smooth round pocket of clear fluid, black on T1 and as bright as the fluid round the brain on T2. Common and usually harmless.',
     dye: 'With dye the liver brightens round the cyst but the cyst stays black: it is only fluid, with no blood supply. That is how a radiologist knows it is a cyst and not a tumour.',
+    diffusion: 'On diffusion the cyst goes dark: its clear fluid lets water wander freely. A solid lump would stay bright.',
   },
   {
     id: 'kidney-cyst',
@@ -48,6 +50,7 @@ export const FINDINGS = [
     preset: 'Kidneys',
     look: 'A simple kidney cyst: round, clear fluid in the right kidney, dark on T1 and bright on T2. Most people over fifty have one.',
     dye: 'With dye the kidney shines brightest of all the organs, and the cyst stays a black hole in it: fluid takes up no dye. Easier to see than on T1 or T2.',
+    diffusion: 'On diffusion the cyst is a dark hole in the kidney: free fluid, nothing holding the water still.',
   },
   {
     id: 'lung-mass',
@@ -60,6 +63,7 @@ export const FINDINGS = [
     preset: 'Heart',
     look: 'A mass in the left lung: solid tissue where there should be only air, so it stands out grey against the black lung on every weighting, its edge a little rough. It needs a closer look, often a CT and a biopsy.',
     dye: 'With dye the mass lights up: it is living tissue with its own blood supply. A lump that takes up dye needs a closer look; a cyst never does.',
+    diffusion: 'On diffusion the mass stays bright against the black lung: tightly packed cells hold the water still, as many tumours do.',
   },
 ];
 

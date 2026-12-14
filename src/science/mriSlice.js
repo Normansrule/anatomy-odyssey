@@ -30,37 +30,37 @@ export const PLANES = {
 
 /** How each tissue answers, 0 black to 1 white, on the two standard weightings. */
 export const SIGNAL = {
-  fat: { T1: 0.95, T2: 0.8, cine: 0.9, gad: 0.1 },
-  csf: { T1: 0.1, T2: 0.97, cine: 0.82, gad: 0.06 }, // the clear fluid round the brain and spinal cord
-  muscle: { T1: 0.36, T2: 0.24, cine: 0.24, gad: 0.32 },
-  tendon: { T1: 0.04, T2: 0.04, cine: 0.04, gad: 0.04 },
-  marrow: { T1: 0.82, T2: 0.58, cine: 0.78, gad: 0.22 },
-  cortex: { T1: 0.03, T2: 0.03, cine: 0.03, gad: 0.03 }, // a bone's hard shell, and tooth enamel
-  flow: { T1: 0.04, T2: 0.05, cine: 0.96, gad: 0.96 }, // flowing blood: the flow void
-  myocardium: { T1: 0.4, T2: 0.3, cine: 0.22, gad: 0.52 },
-  lung: { T1: 0.04, T2: 0.06, cine: 0.05, gad: 0.04 },
-  air: { T1: 0, T2: 0, cine: 0, gad: 0 },
-  grey: { T1: 0.42, T2: 0.6, cine: 0.5, gad: 0.44 },
-  white: { T1: 0.6, T2: 0.4, cine: 0.42, gad: 0.56 },
-  vitreous: { T1: 0.1, T2: 0.95, cine: 0.85, gad: 0.08 }, // the clear jelly of the eye
-  disc: { T1: 0.36, T2: 0.78, cine: 0.6, gad: 0.3 },
-  cartilage: { T1: 0.3, T2: 0.42, cine: 0.38, gad: 0.3 },
-  liver: { T1: 0.56, T2: 0.27, cine: 0.3, gad: 0.66 },
-  spleen: { T1: 0.4, T2: 0.62, cine: 0.45, gad: 0.72 },
-  kidney: { T1: 0.46, T2: 0.66, cine: 0.5, gad: 0.92, mra: 0.26 },
-  pancreas: { T1: 0.58, T2: 0.36, cine: 0.38, gad: 0.7 },
-  gut: { T1: 0.4, T2: 0.46, cine: 0.42, gad: 0.62 },
-  urine: { T1: 0.08, T2: 0.98, cine: 0.88, gad: 0.12 },
-  bile: { T1: 0.14, T2: 0.95, cine: 0.85, gad: 0.1 },
-  gland: { T1: 0.46, T2: 0.52, cine: 0.45, gad: 0.74 },
-  thymus: { T1: 0.7, T2: 0.6, cine: 0.62, gad: 0.46 },
-  skin: { T1: 0.5, T2: 0.42, cine: 0.42, gad: 0.5 },
+  fat: { T1: 0.95, T2: 0.8, cine: 0.9, gad: 0.1, dwi: 0.06 },
+  csf: { T1: 0.1, T2: 0.97, cine: 0.82, gad: 0.06, dwi: 0.04 }, // the clear fluid round the brain and spinal cord
+  muscle: { T1: 0.36, T2: 0.24, cine: 0.24, gad: 0.32, dwi: 0.12 },
+  tendon: { T1: 0.04, T2: 0.04, cine: 0.04, gad: 0.04, dwi: 0.03 },
+  marrow: { T1: 0.82, T2: 0.58, cine: 0.78, gad: 0.22, dwi: 0.14 },
+  cortex: { T1: 0.03, T2: 0.03, cine: 0.03, gad: 0.03, dwi: 0.02 }, // a bone's hard shell, and tooth enamel
+  flow: { T1: 0.04, T2: 0.05, cine: 0.96, gad: 0.96, dwi: 0.02 }, // flowing blood: the flow void
+  myocardium: { T1: 0.4, T2: 0.3, cine: 0.22, gad: 0.52, dwi: 0.14 },
+  lung: { T1: 0.04, T2: 0.06, cine: 0.05, gad: 0.04, dwi: 0.02 },
+  air: { T1: 0, T2: 0, cine: 0, gad: 0, dwi: 0 },
+  grey: { T1: 0.42, T2: 0.6, cine: 0.5, gad: 0.44, dwi: 0.36 },
+  white: { T1: 0.6, T2: 0.4, cine: 0.42, gad: 0.56, dwi: 0.3 },
+  vitreous: { T1: 0.1, T2: 0.95, cine: 0.85, gad: 0.08, dwi: 0.04 }, // the clear jelly of the eye
+  disc: { T1: 0.36, T2: 0.78, cine: 0.6, gad: 0.3, dwi: 0.2 },
+  cartilage: { T1: 0.3, T2: 0.42, cine: 0.38, gad: 0.3, dwi: 0.15 },
+  liver: { T1: 0.56, T2: 0.27, cine: 0.3, gad: 0.66, dwi: 0.24 },
+  spleen: { T1: 0.4, T2: 0.62, cine: 0.45, gad: 0.72, dwi: 0.6 },
+  kidney: { T1: 0.46, T2: 0.66, cine: 0.5, gad: 0.92, dwi: 0.46, mra: 0.26 },
+  pancreas: { T1: 0.58, T2: 0.36, cine: 0.38, gad: 0.7, dwi: 0.36 },
+  gut: { T1: 0.4, T2: 0.46, cine: 0.42, gad: 0.62, dwi: 0.34 },
+  urine: { T1: 0.08, T2: 0.98, cine: 0.88, gad: 0.12, dwi: 0.05 },
+  bile: { T1: 0.14, T2: 0.95, cine: 0.85, gad: 0.1, dwi: 0.05 },
+  gland: { T1: 0.46, T2: 0.52, cine: 0.45, gad: 0.74, dwi: 0.36 },
+  thymus: { T1: 0.7, T2: 0.6, cine: 0.62, gad: 0.46, dwi: 0.3 },
+  skin: { T1: 0.5, T2: 0.42, cine: 0.42, gad: 0.5, dwi: 0.14 },
   // Findings (src/science/mriFindings.js).
-  edema: { T1: 0.3, T2: 0.92, cine: 0.62, gad: 0.3 }, // swollen, watery tissue: a stroke a day or two old
-  cyst: { T1: 0.06, T2: 0.99, cine: 0.88, gad: 0.05 }, // clear fluid in a thin wall
-  mass: { T1: 0.38, T2: 0.56, cine: 0.36, gad: 0.84 },
+  edema: { T1: 0.3, T2: 0.92, cine: 0.62, gad: 0.3, dwi: 0.97 }, // swollen, watery tissue: a stroke a day or two old
+  cyst: { T1: 0.06, T2: 0.99, cine: 0.88, gad: 0.05, dwi: 0.05 }, // clear fluid in a thin wall
+  mass: { T1: 0.38, T2: 0.56, cine: 0.36, gad: 0.84, dwi: 0.72 },
   // The angiogram (angioBody): arteries full of dye, the kidneys faintly behind them.
-  artery: { T1: 0.04, T2: 0.05, cine: 0.96, gad: 0.96, mra: 1 }, // solid tissue that should not be there
+  artery: { T1: 0.04, T2: 0.05, cine: 0.96, gad: 0.96, dwi: 0.02, mra: 1 }, // solid tissue that should not be there
 };
 
 /** The scanner settings printed on each image, as a scanner prints them. */
@@ -73,6 +73,10 @@ export const WEIGHTING = {
   // T1 after gadolinium dye, with the fat signal switched off (fat-saturated), taken a
   // minute after the injection: the dye has reached the blood and every tissue it feeds.
   gad: { name: 'T1 + contrast', sequence: 'SE FS +Gd', tr: 540, te: 12, rule: 'Dye bright, fat dark' },
+  // Diffusion-weighted: how freely water molecules wander. Where cells swell and crowd
+  // them (a stroke in its first hours and days, a dense tumour) the water is held still
+  // and shines; free water (fluid, a cyst) goes dark. Fast, coarse and grainy.
+  dwi: { name: 'Diffusion (DWI)', sequence: 'EPI b1000', tr: 5800, te: 78, rule: 'Held water bright' },
   // MR angiogram: a fast 3D scan as the dye first passes through the arteries, every slice
   // stacked into one picture that keeps only the brightest point along each line of sight
   // (a maximum intensity projection), turned round the body like a film.

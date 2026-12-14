@@ -25,6 +25,7 @@ export const WEIGHTING_TEXT = {
   T1: 'T1-weighted: fat is bright and water is dark. It shows anatomy crisply, so the fatty marrow in each bone shines and the fluid round the brain is black.',
   cine: 'Cine: a fast bright-blood scan, timed from the ECG, one picture for each moment of the beat, played as a film. Blood shines white and the heart wall is dark, so you watch the chambers empty as the wall thickens and squeezes, then fill again. Doctors measure how much blood each beat pumps out this way. Move to the Heart to see it best.',
   gad: 'T1 + contrast: a T1 scan a minute after gadolinium dye goes into a vein, with the fat signal switched off. The dye rides the blood, so the vessels and kidneys shine and each organ brightens with its blood supply, while fluid in a cyst stays black.',
+  dwi: 'Diffusion (DWI): a fast scan that measures how freely water wanders. Where cells swell and crowd it, the water is held still and shines. A stroke lights up within minutes of starting, long before T1 or T2 show it, so this is the first scan doctors look at when someone may be having one. Free water, the fluid round the brain or in a cyst, stays dark.',
   mra: 'MR angiogram: a fast 3D scan as dye first rushes through the arteries, every slice stacked into one picture that keeps only the brightest point along each line of sight. Only the arteries show, the whole tree at once: the aorta and the arteries leaving it for the neck, arms, lungs, gut, kidneys and pelvis. Drag the slice bar to turn it round, as a doctor spins it to look for a narrowing or a bulge.',
   T2: 'T2-weighted: water is bright too. Fluid, the brain’s clear fluid, urine in the bladder, the jelly of the eye, lights up, which is why T2 is where swelling and many diseases show.',
 };
@@ -318,6 +319,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       { label: 'T2', value: 'T2' },
       { label: 'Cine', value: 'cine' },
       { label: 'T1+C', value: 'gad' },
+      { label: 'DWI', value: 'dwi' },
       { label: 'MRA', value: 'mra' },
     ],
     value: weighting,
@@ -326,8 +328,9 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       weightingGroup.value = v;
       dirty = true;
       // With dye, a finding on show says how it takes the dye (a mystery case keeps its secret).
-      const shown = v === 'gad' && !mystery ? findingOf(findingId) : null;
-      return shown?.dye ? `${WEIGHTING_TEXT[v]} ${shown.dye}` : WEIGHTING_TEXT[v];
+      const shown = !mystery ? findingOf(findingId) : null;
+      const note = v === 'gad' ? shown?.dye : v === 'dwi' ? shown?.diffusion : null;
+      return note ? `${WEIGHTING_TEXT[v]} ${note}` : WEIGHTING_TEXT[v];
     },
   };
   const namesGroup = {
@@ -437,8 +440,9 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
       findingGroup.value = v;
       goToLesion(v);
       const f = findingOf(v);
-      if (!f.look) return 'No finding: a healthy body, every organ its usual grey. Pick a finding to draw one in, then compare T1, T2 and T1 + contrast.';
-      return weighting === 'gad' && f.dye ? `${f.look} ${f.dye}` : f.look;
+      if (!f.look) return 'No finding: a healthy body, every organ its usual grey. Pick a finding to draw one in, then compare the weightings.';
+      const note = weighting === 'gad' ? f.dye : weighting === 'dwi' ? f.diffusion : null;
+      return note ? `${f.look} ${note}` : f.look;
     },
   };
   const practiceGroup = {
@@ -468,7 +472,7 @@ export function buildMriScan({ reducedMotion = false, random = Math.random } = {
         mystery = others[Math.min(others.length - 1, Math.floor(random() * others.length))].id;
         findingGroup.value = null;
         goToLesion(mystery);
-        return 'Mystery case: something on this scan is not as it should be. Look at the slice, switch between T1, T2 and T1 + contrast, scroll a little either way, then press the Finding you think it is.';
+        return 'Mystery case: something on this scan is not as it should be. Look at the slice, switch between the weightings, scroll a little either way, then press the Finding you think it is.';
       }
       if (mystery) {
         mystery = null;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.48.0
+
+- **Diffusion scan.** The MRI scanner's Weighting row gains DWI, the scan doctors look at first when someone may be having a stroke. It measures how freely water wanders: where swollen or crowded cells hold it still, the picture shines, and free water goes dark. The stroke glows white where on T2 it was hard to tell from the fluid round the brain, the lung mass stays bright, and the cysts turn black. Like the real scan it is fast, coarse and grainy. Each finding says how it looks on diffusion, and the mystery case can use it too.
+
 ## 0.47.0
 
 - **MR angiogram.** The MRI scanner's Weighting row gains MRA: the arteries alone, glowing white on black, the whole tree in one picture as a maximum intensity projection shows it. The aorta runs down the middle with its branches to the neck, arms, lungs, gut, kidneys and pelvis, and the kidneys show faintly behind. Drag the slice bar to turn the tree round, up to a quarter turn either way, as a doctor spins an angiogram to look for a narrowing or a bulge; the side letters follow the turn. The 3D body stands whole while it shows.

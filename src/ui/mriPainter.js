@@ -81,14 +81,25 @@ export function paintMri(canvas, slice, { weighting = 'T1', names = true, index 
   const ctx = canvas.getContext('2d');
   if (work !== canvas) {
     ctx.save();
-    ctx.filter = 'blur(0.7px)';
-    ctx.drawImage(work, 0, 0);
+    if (weighting === 'dwi') {
+      // A diffusion scan is taken fast, in coarse pixels about 2 mm across: shrink and stretch it back.
+      const k = Math.max(1, Math.round(0.002 * s));
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(work, 0, 0, W, H, 0, 0, Math.ceil(W / k), Math.ceil(H / k));
+      ctx.filter = 'blur(1.2px)';
+      ctx.drawImage(canvas, 0, 0, Math.ceil(W / k), Math.ceil(H / k), 0, 0, W, H);
+    } else {
+      ctx.filter = 'blur(0.7px)';
+      ctx.drawImage(work, 0, 0);
+    }
     ctx.restore();
   }
   // Grain (Rician: the magnitude of a signal with noise in both channels) and coil shading.
   const img = ctx.getImageData(0, 0, W, H);
   const px = img.data;
   const rand = noise(Math.round(slice.depth * 1e4) + (weighting === 'T2' ? 7 : 0));
+  // Diffusion pictures carry far less signal, so their grain is coarser.
+  const grain = weighting === 'dwi' ? 0.085 : 0.045;
   // Tissue is never perfectly even: a soft, coarse mottle, about 6 mm across.
   const cell = Math.max(4, Math.round(0.006 * s));
   const gw = Math.ceil(W / cell) + 2;
@@ -112,8 +123,8 @@ export function paintMri(canvas, slice, { weighting = 'T1', names = true, index 
       const i = (y * W + x) * 4;
       const a = px[i] / 255;
       const coil = 0.86 + 0.22 * Math.min(1, ((x - cx) ** 2 + (y - cy) ** 2) / r2);
-      const n1 = (rand() + rand() + rand() - 1.5) * 0.045;
-      const n2 = (rand() + rand() + rand() - 1.5) * 0.045;
+      const n1 = (rand() + rand() + rand() - 1.5) * grain;
+      const n2 = (rand() + rand() + rand() - 1.5) * grain;
       const m = Math.hypot(a * coil * (1 + mottle(x, y)) + n1, n2);
       const v = Math.max(0, Math.min(255, Math.round(m * 255)));
       px[i] = v;
