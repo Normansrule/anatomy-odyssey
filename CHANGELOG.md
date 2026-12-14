@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.49.0
+
+- **The README poster shows the app as it is.** Its lead tile is now the whole body exactly as the app opens on it, glass skin over the measured skeleton, organs, vessels and nerves, standing on its plinth beside the measuring rod, in place of an older bare skeleton. The wide tile shows the MRI scanner. Both posters, light and dark, are shot fresh from the current build by `tools/shoot-readme-hero.py`, and the version badge is up to date.
+
 ## 0.48.0
 
 - **Diffusion scan.** The MRI scanner's Weighting row gains DWI, the scan doctors look at first when someone may be having a stroke. It measures how freely water wanders: where swollen or crowded cells hold it still, the picture shines, and free water goes dark. The stroke glows white where on T2 it was hard to tell from the fluid round the brain, the lung mass stays bright, and the cysts turn black. Like the real scan it is fast, coarse and grainy. Each finding says how it looks on diffusion, and the mystery case can use it too.

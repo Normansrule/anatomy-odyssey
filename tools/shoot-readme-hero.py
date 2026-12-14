@@ -26,8 +26,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # tile id: (query, viewport, javascript to run once the plate is up)
 TILES = {
-    "skeleton": ("?dive=skeletal&step=skeleton&env=0", (720, 1200), None),
-    "scan": ("?dive=circulatory&step=heart-scan&env=0", (1500, 700), None),
+    # The body exactly as the app opens on it: glass skin over the measured skeleton and organs, on its stand.
+    "body": ("?env=0", (720, 1200), None),
+    "scan": ("?dive=mri-scan&env=0", (1500, 700), None),
     "heart": ("?dive=circulatory&step=heart&env=0", (1100, 800), None),
     "brain": ("?dive=nervous&step=brain&env=0", (1100, 800), None),
 }
@@ -106,7 +107,7 @@ h1 { font-weight: 900; font-stretch: 75%; font-size: 156px; line-height: .86; le
 .tile b { display: block; font-weight: 800; font-size: 40px; font-stretch: 85%; line-height: 1.02; }
 .tile span { display: block; font-size: 21px; color: var(--muted); margin-top: 8px; line-height: 1.3; }
 .tile i { z-index: 1; position: absolute; left: 30px; top: 26px; font-style: normal; font-weight: 700; font-size: 17px; letter-spacing: .16em; color: var(--red); text-transform: uppercase; }
-.skeleton { grid-row: span 2; background-size: auto 80%; background-position: center 64px; }
+.body { grid-row: span 2; background-size: auto 80%; background-position: center 64px; }
 .scan { grid-column: span 2; background-size: auto 92%; background-position: 82% 50%; }
 .scan::after { background: linear-gradient(to right, var(--bg) 0, var(--bg) 14%, transparent 36%); }
 .scan .t { top: 74px; bottom: auto; max-width: 300px; }
@@ -115,8 +116,8 @@ h1 { font-weight: 900; font-stretch: 75%; font-size: 156px; line-height: .86; le
 <p class="lede">A 3D wall chart you can fall into: measured from a real body, from two meters down to a single molecule.</p></div>
 <div class="scale">10 m → 0.1 nm<small>One slider, eleven powers of ten</small></div></div>
 <div class="grid">
-<div class="tile skeleton" style="{skeleton}"><i>Skeletal</i><div class="t"><b>258 real bones</b><span>Z-Anatomy’s detailed skeleton, shaded with the shadow each bone casts on itself.</span></div></div>
-<div class="tile scan" style="{scan}"><i>New · Heart scan</i><div class="t"><b>Read a heart scan</b><span>Turn the probe through the four standard echo views, the way trainee doctors learn them.</span></div></div>
+<div class="tile body" style="{body}"><i>Whole body</i><div class="t"><b>A measured body</b><span>258 real bones, the organs, vessels and nerves under glass skin, on the app’s own stand.</span></div></div>
+<div class="tile scan" style="{scan}"><i>New · MRI scanner</i><div class="t"><b>Read an MRI scan</b><span>Slice the body three ways and switch T1, T2, dye, diffusion and an angiogram, as radiologists do.</span></div></div>
 <div class="tile" style="{heart}"><i>Circulatory</i><div class="t"><b>A beating heart</b></div></div>
 <div class="tile" style="{brain}"><i>Nervous</i><div class="t"><b>Every real fold</b></div></div>
 </div></body>"""

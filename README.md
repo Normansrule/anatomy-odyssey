@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Normansrule/anatomy-odyssey/actions/workflows/ci.yml/badge.svg)](https://github.com/Normansrule/anatomy-odyssey/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/code-MIT-1b2120)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.22.0-a3242f)
+![Version](https://img.shields.io/badge/version-0.49.0-a3242f)
 ![Tests](https://img.shields.io/badge/tests-642%20passing-276a40)
 
 [**Open the web app**](https://normansrule.github.io/anatomy-odyssey/) ·
@@ -19,7 +19,7 @@
 <a href="https://normansrule.github.io/anatomy-odyssey/">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.webp" />
-  <img src="docs/media/hero-light.webp" alt="The human body, to scale. A grid of tiles from the app: the realistic skeleton of 258 measured bones, the new heart scan with the beam cutting the real heart beside a live echo screen, the beating heart opened to its four chambers, and the real brain with every fold" width="860" />
+  <img src="docs/media/hero-light.webp" alt="The human body, to scale. A grid of tiles from the app: the whole body as the app opens on it, glass skin over 258 measured bones with the organs, vessels and nerves, standing on its plinth beside a measuring rod; the new MRI scanner with the body cut across the chest beside its scan on the light box; the beating heart opened to its four chambers; and the real brain with every fold" width="860" />
 </picture>
 </a>
 
