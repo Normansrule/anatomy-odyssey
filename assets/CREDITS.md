@@ -23,6 +23,7 @@ Every shipped asset gets one row in the table at the end of this file: file, wha
 | Item | License | Link |
 |---|---|---|
 | three.js | MIT | https://github.com/mrdoob/three.js |
+| anime.js (presentation motion) | MIT | https://github.com/juliangarnier/anime |
 | Tauri (desktop shell) | MIT or Apache-2.0 | https://github.com/tauri-apps/tauri |
 | Atkinson Hyperlegible Next (Braille Institute) | SIL Open Font License 1.1 | https://www.brailleinstitute.org/freefont/ |
 | Literata (TypeTogether for Google) | SIL Open Font License 1.1 | https://github.com/googlefonts/literata |

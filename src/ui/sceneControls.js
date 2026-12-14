@@ -9,6 +9,7 @@
 // A group or option whose `hidden` is true (it may be a getter) is not shown.
 // Scenes that animate on their own keep `value` and `readout` current;
 // the panel polls them every frame through sync().
+import { revealControls } from './motion.js';
 import { el, clear } from './dom.js';
 
 export function createSceneControls({ panel, label, value, range, presets, readout }) {
@@ -114,6 +115,7 @@ export function createSceneControls({ panel, label, value, range, presets, reado
       lastReadout = readout.textContent;
       show(controls.value);
       panel.hidden = false;
+      revealControls(panel);
     },
     hide() {
       panel.hidden = true;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.50.0
+
+- **Type that springs, after animejs.com.** Plate headings now move with anime.js. Each new title springs up out of its baseline a letter at a time, the kicker above it decodes from noise into "Plate 2 of 7 · System tier", the dive's name slides in, and the plate's headline figure counts up to its value (a figure that is not a plain number decodes instead). A scene's control buttons step in one after another when its controls appear. With reduced motion everything simply appears, as before.
+
 ## 0.49.0
 
 - **The README poster shows the app as it is.** Its lead tile is now the whole body exactly as the app opens on it, glass skin over the measured skeleton, organs, vessels and nerves, standing on its plinth beside the measuring rod, in place of an older bare skeleton. The wide tile shows the MRI scanner. Both posters, light and dark, are shot fresh from the current build by `tools/shoot-readme-hero.py`, and the version badge is up to date.

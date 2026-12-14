@@ -15,6 +15,7 @@ import { getLibraryEntry } from './data/library.js';
 import { computeUsedBy, sideTripPath, routeTo } from './science/graph.js';
 import { formatLength, gaugeFraction, GAUGE_TOP_EXP, GAUGE_BOTTOM_EXP } from './science/scale.js';
 import { buildGauge, updateGauge, updateScaleBar } from './ui/gauge.js';
+import { playPlateHead, releasePlateHead, seekPlateHead } from './ui/motion.js';
 import { metersAtFraction, planSlide, keyStep } from './ui/scaleSlider.js';
 import { createSheet } from './ui/sheet.js';
 import { createKey } from './ui/key.js';
@@ -664,6 +665,7 @@ async function main() {
     const main = state.path.filter((p) => !p.sideTrip);
     const n = main.indexOf(s);
     const changed = $('plate-title').textContent !== s.title;
+    if (changed) releasePlateHead(); // its letters back to plain text before the new title goes in
     $('plate-kicker').textContent = s.sideTrip ? `Side plate · ${TIERS[s.tier]} tier` : `Plate ${n + 1} of ${main.length} · ${TIERS[s.tier]} tier`;
     $('plate-title').textContent = s.title;
     $('plate-dive').textContent = state.dive.title;
@@ -676,7 +678,7 @@ async function main() {
       $('plate-fact-label').textContent = fact.label.replace(/\s*\([^)]*\d{4}\)$/, ''); // the card cites the source
     }
     // A new subject sets itself in type again: the heading rises out of its baseline.
-    if (changed) restartAnimation($('plate-head'), 'is-set');
+    if (changed && !playPlateHead($('plate-head'))) restartAnimation($('plate-head'), 'is-set');
   }
 
   async function takeBranch() {
@@ -1381,6 +1383,7 @@ async function main() {
   window.__anatomyOdyssey = {
     engine, goTo, openCard, switchDive, takeBranch, startTour, backend, state,
     zoomHeading: () => locked?.diveId ?? null,
+    seekPlateHead,
     // Where each dive starts on the whole body, in screen pixels (the guide's body picture).
     bodyAnchors: () => anchors.map((a) => ({ diveId: a.diveId, ...engine.toScreen(new Vector3(...a.point)) })),
   };
