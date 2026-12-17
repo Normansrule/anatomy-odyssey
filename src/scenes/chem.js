@@ -9,7 +9,7 @@ export function smallMolecule(id, M, { card, label }) {
   const { atoms, bonds } = moleculeGraph(id);
   const c = atoms.reduce((s, a) => s.add(a.p), new THREE.Vector3()).multiplyScalar(1 / atoms.length);
   for (const a of atoms) Object.assign(a, { p: a.p.sub(c), card, label: `${label}: ${a.el === 'H' ? 'hydrogen' : a.el === 'O' ? 'oxygen' : a.el === 'C' ? 'carbon' : a.el}` });
-  return buildMolecule(atoms, bonds, M, { defaultCard: card });
+  return buildMolecule(atoms, bonds, M, { defaultCard: card, labels: false });
 }
 
 /** Carbon dioxide with the experimental C=O length (1.16 Å), along x. */
@@ -23,7 +23,7 @@ export function carbonDioxide(M, card = 'carbon-dioxide') {
     ],
     [[0, 1, 2], [0, 2, 2]],
     M,
-    { defaultCard: card },
+    { defaultCard: card, labels: false },
   );
 }
 

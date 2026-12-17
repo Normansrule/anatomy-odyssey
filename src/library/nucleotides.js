@@ -6,7 +6,8 @@
 // four DNA nucleotides (deoxyribose) and the four RNA nucleotides (ribose).
 import * as THREE from 'three/webgpu';
 import { COLORS, materialBank, disposeTree } from '../scenes/kit.js';
-import { buildMolecule } from './molecule.js';
+import { COMPOUNDS, formulaLine } from '../science/compounds.js';
+import { buildMolecule, labelRow } from './molecule.js';
 import { MOLECULES, NUCLEOTIDE_IDS, nucleotideParts } from './molecules.js';
 
 export const BASE_COLORS = { A: COLORS.baseA, T: COLORS.baseT, G: COLORS.baseG, C: COLORS.baseC, U: 0xc77dff };
@@ -79,9 +80,11 @@ export function buildNucleotides({ reducedMotion = false } = {}) {
       const m = MOLECULES[NUCLEOTIDE_IDS[index]];
       const ring = PURINES.has(m.base) ? 'a purine, with two fused rings' : 'a pyrimidine, with one ring';
       const sugar = m.polymer === 'DNA' ? 'deoxyribose, which lacks an oxygen at its 2′ carbon' : 'ribose, with an extra –OH at its 2′ carbon';
-      controls.readout = `${m.name}. Base ${BASE_NAMES[m.base]} (${ring}); sugar ${sugar}; one phosphate. ${m.polymer === 'RNA' && m.base === 'U' ? 'RNA uses uracil where DNA uses thymine.' : ''}`.trim();
+      const c = COMPOUNDS[NUCLEOTIDE_IDS[index]];
+      controls.readout = `${m.name}. Base ${BASE_NAMES[m.base]} (${ring}); sugar ${sugar}; one phosphate. ${m.polymer === 'RNA' && m.base === 'U' ? 'RNA uses uracil where DNA uses thymine. ' : ''}Formula ${formulaLine(c)}. IUPAC name: ${c.iupac}.`;
       return controls.readout;
     },
+    groups: [labelRow()],
   };
   controls.set(controls.value);
 

@@ -3,6 +3,7 @@
 // search input can never inject markup into the page.
 import { CARDS, PLANNED_CARDS } from '../data/cards.js';
 import { LIBRARY } from '../data/library.js';
+import { chemTerms } from '../science/compounds.js';
 
 export const MAX_QUERY = 60;
 
@@ -29,7 +30,7 @@ export function buildIndex() {
     kind: 'card',
     id: c.id,
     title: c.title,
-    terms: [...titleTerms(c.title), ...(c.aliases ?? [])].map(normalizeQuery),
+    terms: [...titleTerms(c.title), ...(c.aliases ?? []), ...chemTerms(c.id)].map(normalizeQuery),
     planned: false,
   }));
   for (const e of LIBRARY) {

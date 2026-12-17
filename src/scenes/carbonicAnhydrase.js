@@ -137,14 +137,14 @@ export function buildCarbonicAnhydrase({ reducedMotion = false } = {}) {
     const u = new THREE.Vector3().crossVectors(d, UP).normalize();
     const nAt = ZN.clone().addScaledVector(d, CA2.znN);
     const ring = imidazole(nAt, d, u, { card: 'zinc-histidines', label: `${name} (holds the zinc)` });
-    root.add(buildMolecule(ring.atoms, ring.bonds, M, { defaultCard: 'zinc-histidines' }).group);
+    root.add(buildMolecule(ring.atoms, ring.bonds, M, { defaultCard: 'zinc-histidines', labels: false }).group);
     root.add(pick(cylinderBetween(ZN.toArray(), nAt.toArray(), 0.12, 0.12, coordMat, 8), 'zinc-histidines', `${name}: zinc–nitrogen bond`));
   });
 
   // Histidine 64 on the cleft wall: the proton shuttle.
   const his64N = new THREE.Vector3(5.2, 1.2, ZN.z + 6.5);
   const his64 = imidazole(his64N, new THREE.Vector3(1, 0.1, 0.25).normalize(), new THREE.Vector3(0, 1, 0), { card: 'proton-shuttle', label: 'Histidine 64 (proton shuttle)' });
-  root.add(buildMolecule(his64.atoms, his64.bonds, M, { defaultCard: 'proton-shuttle' }).group);
+  root.add(buildMolecule(his64.atoms, his64.bonds, M, { defaultCard: 'proton-shuttle', labels: false }).group);
 
   // ── The zinc-bound oxygen: hydroxide (one H) or water (two H). ──
   const ohO = ZN.clone().addScaledVector(UP, CA2.znO);
@@ -156,7 +156,7 @@ export function buildCarbonicAnhydrase({ reducedMotion = false } = {}) {
     ],
     [[0, 1, 1], [0, 2, 1]],
     M,
-    { defaultCard: 'zinc-ion' },
+    { defaultCard: 'zinc-ion', labels: false },
   );
   const boundGroup = new THREE.Group();
   boundGroup.position.copy(ohO);

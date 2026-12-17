@@ -5,7 +5,8 @@
 // different, glows pink. The control steps through all twenty.
 import * as THREE from 'three/webgpu';
 import { materialBank, disposeTree } from '../scenes/kit.js';
-import { buildMolecule } from './molecule.js';
+import { COMPOUNDS, formulaLine } from '../science/compounds.js';
+import { buildMolecule, labelRow } from './molecule.js';
 import { MOLECULES, AMINO_ACID_IDS, aminoAcidParts } from './molecules.js';
 
 const TINT = { backbone: 0x6d5bd0, side: 0xf08baf };
@@ -79,9 +80,10 @@ export function buildAminoAcids({ reducedMotion = false } = {}) {
       controls.value = index;
       show(index);
       const m = MOLECULES[AMINO_ACID_IDS[index]];
-      controls.readout = `${m.name} (${m.code3}, ${m.code1}), ${index + 1} of 20. ${GROUP_TEXT[m.group]} Violet atoms are the backbone every amino acid shares; pink atoms are its side chain.`;
+      controls.readout = `${m.name} (${m.code3}, ${m.code1}), ${index + 1} of 20. ${GROUP_TEXT[m.group]} Violet atoms are the backbone every amino acid shares; pink atoms are its side chain. Formula ${formulaLine(COMPOUNDS[AMINO_ACID_IDS[index]])}. IUPAC name: ${COMPOUNDS[AMINO_ACID_IDS[index]].iupac}.`;
       return controls.readout;
     },
+    groups: [labelRow()],
   };
   controls.set(controls.value);
 

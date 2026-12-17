@@ -852,6 +852,129 @@ button:active:not(:disabled):not([aria-disabled='true']),
   color: var(--accent);
 }
 
+/* A molecule's chemistry under the plate's figure: formula large, then its reaction. */
+.plate-head__chem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin-top: var(--s-4) !important;
+  max-width: 320px;
+  padding: var(--s-1) var(--s-3);
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--sheet) 78%, transparent);
+}
+
+.plate-head__chem[hidden] {
+  display: none;
+}
+
+.plate-head__chem-formula {
+  font-family: var(--display);
+  font-stretch: 80%;
+  font-weight: 800;
+  font-size: var(--step-2);
+  line-height: 1;
+  color: var(--ink);
+}
+
+.plate-head__chem-formula:empty,
+.plate-head__chem-eq:empty {
+  display: none;
+}
+
+.plate-head__chem-eq {
+  font-size: var(--step-0);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.plate-head__chem-label {
+  font-size: var(--step--1);
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+/* ── Chemistry on a card: formula, IUPAC name and balanced reactions ── */
+.chem__facts {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0 0 var(--s-3);
+}
+
+.chem__row {
+  margin: 0;
+}
+
+.chem__label {
+  margin: 0 0 2px;
+  font-size: var(--step--1);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.chem__formula {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--display);
+  font-stretch: 80%;
+  font-weight: 800;
+  font-size: var(--step-2);
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.chem__iupac {
+  margin: 0;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
+  font-size: var(--step--1);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.chem__note {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.chem__reaction {
+  margin: var(--s-3) 0 0;
+  padding: var(--s-3);
+  border: 1px solid var(--rule-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+}
+
+.chem__reaction p {
+  margin: 0;
+}
+
+.chem__equation {
+  margin: 2px 0 var(--s-1) !important;
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.chem__words {
+  font-size: var(--step--1);
+  font-style: italic;
+  color: var(--muted);
+}
+
+.chem__where {
+  margin-top: var(--s-2) !important;
+  font-size: var(--step--1);
+  line-height: 1.45;
+  color: var(--ink);
+}
+
 .scalebar {
   display: flex;
   flex-direction: column;
@@ -2491,6 +2614,10 @@ button:active:not(:disabled):not([aria-disabled='true']),
   animation: set-rise 620ms var(--ease-out) 420ms backwards;
 }
 
+:root[data-motion='full'] .plate-head.is-set .plate-head__chem {
+  animation: set-rise 620ms var(--ease-out) 520ms backwards;
+}
+
 :root[data-motion='full'] .callouts circle {
   transform-box: fill-box;
   transform-origin: center;
@@ -2738,7 +2865,8 @@ button:active:not(:disabled):not([aria-disabled='true']),
 
 /* Phones and short windows keep the plate for the model; the figure is on the card. */
 @media (max-width: 899px), (max-height: 640px) {
-  .plate-head__fact {
+  .plate-head__fact,
+  .plate-head__chem {
     display: none;
   }
 }
@@ -3330,6 +3458,23 @@ button:active:not(:disabled):not([aria-disabled='true']),
 }
 
 /* The chart and its forecast. */
+.lab__chem {
+  margin-top: var(--s-3);
+}
+
+.lab__chem-head {
+  cursor: pointer;
+  font-size: var(--step--1);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.lab__chem .chem__equation {
+  font-size: var(--step-0);
+}
+
 .lab__future {
   display: grid;
   gap: var(--s-2);

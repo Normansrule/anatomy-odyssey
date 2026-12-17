@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.51.0
+
+- **Every molecule shows its chemistry.** Each molecule's card now has a Chemistry section with its molecular formula, its IUPAC name and the balanced reactions it takes part in, each written out in formulas and in words, with where it happens in the body. Glucose shows cellular respiration (C₆H₁₂O₆ + 6 O₂ → 6 CO₂ + 6 H₂O), ATP its hydrolysis and synthesis, hemoglobin and blood how oxygen loads (Hb + 4 O₂ ⇌ Hb(O₂)₄) and how CO₂ becomes bicarbonate. Acetylcholine, histamine, urea, thyroxine, vitamin D₃, retinal, cGMP, bilirubin, vanillin, glutamate and the phospholipid each get theirs too, 20 reactions in all. Where the model draws the form found at body pH (ATP⁴⁻, an amino acid's zwitterion), the card gives both formulas. Every reaction is checked by the tests to balance in atoms and in charge, and every model's formula is checked against the atoms it draws.
+- **The plate heading carries the formula.** Under the plate's figure, a molecule's formula decodes out of element letters and its main reaction sweeps in.
+- **Atoms and groups are labeled on the models.** Every atom carries its element letter (C, H, O, N, P, S, I), and tags mark the functional groups: hydroxyl –OH, phosphate –PO₄, carboxylate –COO⁻, amine –NH₂, ester, aldehyde, benzene and imidazole rings and more, found from the bonds themselves. Pointing at an atom names it in full, such as "Oxygen atom (O), hydroxyl group". A Labels row switches between atoms and groups, either one, or none.
+- **The amino acid and nucleotide pickers** give the formula and IUPAC name of the one shown.
+- **The cell lab shows the chemistry inside**: respiration, ATP synthesis and ATP hydrolysis, under the forecast chart.
+- **Search by formula.** Type C6H12O6, H2O, HCO3 or an IUPAC name such as 4-hydroxy-3-methoxybenzaldehyde to fly to that molecule.
+
 ## 0.50.0
 
 - **Type that springs, after animejs.com.** Plate headings now move with anime.js. Each new title springs up out of its baseline a letter at a time, the kicker above it decodes from noise into "Plate 2 of 7 · System tier", the dive's name slides in, and the plate's headline figure counts up to its value (a figure that is not a plain number decodes instead). A scene's control buttons step in one after another when its controls appear. With reduced motion everything simply appears, as before.

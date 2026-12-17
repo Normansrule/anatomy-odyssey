@@ -12,6 +12,8 @@
 //
 // Along the bottom of the plate runs a strip of the cell's vital signs, and
 // big events (a flash, a division, a death) are announced over the plate.
+import { REACTIONS } from '../science/compounds.js';
+import { prettyReaction } from '../science/formula.js';
 import { el, clear } from './dom.js';
 import { ENV_RANGES, NORMAL_ENV, describeForecast } from '../science/cellModel.js';
 import { MISSIONS, POINTS, LOST, missionProgress, stillClean, starCount } from '../science/cellGame.js';
@@ -90,6 +92,16 @@ export function createCellLab({ app, onOpenCard = () => {}, sound = null, announ
     missionRow,
     stage,
     el('section', { class: 'lab__future', 'aria-label': 'Forecast' }, el('div', { class: 'lab__chart-head' }, forecastHead, legend), chart, forecastText),
+    // The reactions the cell is running, written out: what the sliders feed and the chart measures.
+    el('details', { class: 'lab__chem' },
+      el('summary', { class: 'lab__chem-head', text: 'The chemistry inside' }),
+      ['respiration', 'atp-synthesis', 'atp-hydrolysis'].map((id) => {
+        const r = REACTIONS[id];
+        return el('div', { class: 'chem__reaction' },
+          el('p', { class: 'chem__label', text: r.label }),
+          el('p', { class: 'chem__equation', text: r.display ?? prettyReaction(r) }),
+          el('p', { class: 'chem__words', text: r.names }));
+      })),
   );
 
   // Controls.

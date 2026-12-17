@@ -286,7 +286,7 @@ export const MOLECULE_CARDS = [
   {
     id: 'atp-hydrolysis',
     title: 'Hydrolysis',
-    aliases: ['water', 'h2o', 'hydrolysis'],
+    aliases: ['hydrolysis', 'atp hydrolysis'],
     home: 'atp',
     size: 'A water molecule is about 0.3 nm across',
     what: 'Splitting a bond by adding water. Here water attacks ATP’s last phosphate and breaks it off.',

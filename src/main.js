@@ -3,6 +3,8 @@ import '@fontsource/atkinson-hyperlegible-next/latin-700.css';
 import '@fontsource-variable/archivo/standard.css';
 import './styles/app.css';
 
+import { chemFor, drawnFormula } from './science/compounds.js';
+import { pretty } from './science/formula.js';
 import { createRenderer, applySize } from './engine/renderer.js';
 import { TierEngine } from './engine/tierEngine.js';
 import { SCENES } from './scenes/registry.js';
@@ -497,8 +499,9 @@ async function main() {
     const chips = $('systems');
     if (!chips.hidden && chips.childElementCount) bottom = Math.min(bottom, chips.getBoundingClientRect().top - box.top);
     const fact = $('plate-fact');
-    const factBox = fact.hidden || !fact.offsetHeight ? null : fact.getBoundingClientRect();
-    const topLeft = factBox ? Math.max(headBottom, factBox.bottom - box.top + 12) : headBottom;
+    const chem = $('plate-chem');
+    const lowest = [fact, chem].filter((n) => !n.hidden && n.offsetHeight).map((n) => n.getBoundingClientRect().bottom);
+    const topLeft = lowest.length ? Math.max(headBottom, Math.max(...lowest) - box.top + 12) : headBottom;
     return { left, right, top, topLeft, bottom: bottom - 12 };
   }
   // Pointing at a chart label lights its part; clicking it opens the part's card.
@@ -677,6 +680,15 @@ async function main() {
       $('plate-fact-unit').textContent = fact.unit;
       $('plate-fact-label').textContent = fact.label.replace(/\s*\([^)]*\d{4}\)$/, ''); // the card cites the source
     }
+    // Molecules carry their chemistry under the figure: the formula, and the reaction they take part in.
+    // The plate keeps them short so the model stays clear: the full sheet is on the card.
+    const chem = chemFor(s.card);
+    const reaction = chem?.reactions[0];
+    const formula = chem?.compound ? pretty(drawnFormula(chem.compound)) : '';
+    $('plate-chem-formula').textContent = formula.length <= 18 ? formula : '';
+    $('plate-chem-eq').textContent = reaction && reaction.text.length <= 36 ? reaction.text : '';
+    $('plate-chem-label').textContent = reaction?.label ?? '';
+    $('plate-chem').hidden = !$('plate-chem-formula').textContent && !reaction;
     // A new subject sets itself in type again: the heading rises out of its baseline.
     if (changed && !playPlateHead($('plate-head'))) restartAnimation($('plate-head'), 'is-set');
   }

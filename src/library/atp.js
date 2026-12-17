@@ -5,7 +5,7 @@
 // away, leaving ADP:  ATP⁴⁻ + H₂O → ADP³⁻ + HPO₄²⁻ + H⁺.
 import * as THREE from 'three/webgpu';
 import { materialBank, pick, cylinderBetween, disposeTree } from '../scenes/kit.js';
-import { buildMolecule, ELEMENTS } from './molecule.js';
+import { buildMolecule, ELEMENTS, labelRow } from './molecule.js';
 import { nucleotideParts } from './molecules.js';
 import { ATP_DELTA_G0 } from '../science/equations.js';
 
@@ -106,6 +106,7 @@ export function buildAtp({ reducedMotion = false } = {}) {
         : `ATP⁴⁻ + H₂O → ADP³⁻ + HPO₄²⁻ + H⁺. Under standard conditions this releases about ${-ATP_DELTA_G0} kJ/mol; at the concentrations inside a cell it is closer to 50–60 kJ/mol.`;
       return controls.readout;
     },
+    groups: [labelRow()],
   };
   controls.set(controls.value);
 

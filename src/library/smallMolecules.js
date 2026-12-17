@@ -11,7 +11,7 @@
 //   vanillin       the scent of vanilla (smell dive)
 import * as THREE from 'three/webgpu';
 import { materialBank, disposeTree } from '../scenes/kit.js';
-import { buildMolecule, styleControls } from './molecule.js';
+import { buildMolecule, styleControls, labelRow } from './molecule.js';
 import { moleculeGraph } from './molecules.js';
 
 const neighbors = (bonds, i) => bonds.filter(([a, b]) => a === i || b === i).map(([a, b]) => (a === i ? b : a));
@@ -138,6 +138,7 @@ export function buildAcetylcholine({ reducedMotion = false } = {}) {
 
   const controls = {
     label: 'Enzyme',
+    groups: [labelRow()],
     unit: '',
     min: 0,
     max: 1,
@@ -337,6 +338,7 @@ export function buildThyroxine({ reducedMotion = false } = {}) {
   spin.add(t4.group, t3.group);
   const controls = {
     label: 'Form',
+    groups: [labelRow()],
     unit: '',
     min: 0,
     max: 2,
@@ -484,6 +486,7 @@ export function buildRetinal({ reducedMotion = false } = {}) {
   spin.add(cis.group, trans.group);
   const controls = {
     label: 'Form',
+    groups: [labelRow()],
     unit: '',
     min: 0,
     max: 2,

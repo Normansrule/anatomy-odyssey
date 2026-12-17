@@ -5,6 +5,7 @@ import { REFERENCES } from '../data/references.js';
 import { getLibraryEntry, LIBRARY } from '../data/library.js';
 import { TIERS } from '../data/dives.js';
 import { statsFor, countTo } from '../data/stats.js';
+import { chemFor, formulaLine } from '../science/compounds.js';
 
 function section(title, ...content) {
   return el('section', { class: 'card__section' }, el('h3', { class: 'card__heading', text: title }), ...content);
@@ -91,6 +92,33 @@ function statsBlock(cardId) {
   )));
 }
 
+/**
+ * The chemistry of the thing on the card: its molecular formula, its IUPAC
+ * name and the balanced reactions it takes part in, set like a lab sheet.
+ */
+export function chemBlock(cardId) {
+  const chem = chemFor(cardId);
+  if (!chem) return null;
+  const c = chem.compound;
+  const rows = [];
+  if (c) {
+    rows.push(el('div', { class: 'chem__row' },
+      el('dt', { class: 'chem__label', text: 'Molecular formula' }),
+      el('dd', { class: 'chem__formula', text: formulaLine(c) })));
+    rows.push(el('div', { class: 'chem__row' },
+      el('dt', { class: 'chem__label', text: 'IUPAC name' }),
+      el('dd', { class: c.iupac ? 'chem__iupac' : 'chem__note', text: c.iupac ?? c.iupacNote })));
+  }
+  const reactions = chem.reactions.map((r) => el('div', { class: 'chem__reaction' },
+    el('p', { class: 'chem__label', text: r.label }),
+    el('p', { class: 'chem__equation', text: r.text }),
+    el('p', { class: 'chem__words', text: r.names }),
+    el('p', { class: 'chem__where', text: r.where })));
+  return section('Chemistry',
+    rows.length ? el('dl', { class: 'chem__facts' }, rows) : null,
+    ...reactions);
+}
+
 let lastCounted = null;
 
 /** Count each figure up from zero, once, when full motion is on; the final text is there from the start. */
@@ -137,6 +165,7 @@ export function renderCard(container, cardId, ctx) {
       ...labels.map((l) => el('li', { class: 'tag', text: l })),
     ]),
     statsBlock(cardId),
+    chemBlock(cardId),
     isFocus || isSideTripFocus
       ? el('button', { class: 'primary-button card__dive', text: `Dive into the ${ctx.nextStep.title.toLowerCase()}`, onclick: ctx.onDive })
       : null,

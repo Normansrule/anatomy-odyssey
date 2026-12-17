@@ -73,6 +73,15 @@ export function playPlateHead(head) {
       tl.add(value, { innerHTML: scrambleText({ text: final, chars: '0-9', revealRate: 40 }) }, 420);
     }
   }
+  // A molecule's formula decodes out of element letters, then its reaction sweeps in.
+  const chem = head.querySelector('.plate-head__chem');
+  if (chem && !chem.hidden) {
+    const formula = chem.querySelector('.plate-head__chem-formula');
+    const eq = chem.querySelector('.plate-head__chem-eq');
+    tl.add(chem, { opacity: [0, 1], x: [-14, 0], duration: 620 }, 460);
+    if (formula?.textContent) tl.add(formula, { innerHTML: scrambleText({ text: formula.textContent, chars: 'CHONPS', revealRate: 60, settleDuration: 220 }) }, 500);
+    if (eq?.textContent) tl.add(eq, { opacity: [0, 1], x: [-24, 0], duration: 700 }, 640);
+  }
   headPlay = tl;
   return true;
 }
